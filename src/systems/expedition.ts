@@ -62,6 +62,7 @@ export class Expedition {
       }
       if (origin !== this.planet) return 'invalid';
       if (id === `${this.planetId}:shard`) return state.addOrb(this.planetId);
+      if (id === 'jupiter:weapon:spaceblaster') return state.claimBlaster(this.planetId);
       const n = Number(id.split(':')[2]);
       const goal = PLANETS[this.planetId].collectibles.treasure.count;
       if (!Number.isInteger(n) || n < 1 || n > goal || id !== treasureId(this.planetId, n)) return 'invalid';

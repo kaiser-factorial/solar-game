@@ -193,6 +193,9 @@ export function FieldBook({ game, place }: { game: Phaser.Game; place: Place }) 
   return <>
     {playing && <TouchControls game={game} disabled={frozen} />}
     {createPortal(<div className="field-book">
+      {state.saveFailed && !frozen && <div className="fb-warning" data-save-warning role="alert">
+        Couldn't save. Check storage and other tabs.
+      </div>}
       {!playing && !panel && <nav className="fb-tools" aria-label="Star map">
         <button onClick={() => setPanel('worlds')}>Worlds</button>
         <button onClick={() => setPanel('journal')}>Journal</button>
@@ -206,6 +209,9 @@ export function FieldBook({ game, place }: { game: Phaser.Game; place: Place }) 
           {!rotate && <DismissButton close={() => setPanel(null)}>Close</DismissButton>}
         </header>
         <div className="fb-content" key={rotate ? 'rotate' : panel}>
+          {state.saveFailed && <p className="fb-save-help" role="alert">
+            Couldn't save. Check storage and other tabs. Come back to the item to try again.
+          </p>}
           {rotate ? <p>Turn your device sideways to play. Your adventure is paused.</p>
             : panel === 'worlds' ? <Destinations land={id => {
                 setPanel(null);

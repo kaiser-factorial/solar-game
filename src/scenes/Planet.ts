@@ -60,6 +60,7 @@ export class PlanetScene extends Phaser.Scene {
   private arenaSpawn = { x: 0, y: 0 };
   private rocketHint!: Phaser.GameObjects.Text;
   private pickupsSinceFlush = 0;
+  private rejected = new Set<Phaser.Physics.Arcade.Image>();
   private treasureComplete = false;
   private debris!: Phaser.Physics.Arcade.Group;
   private bossRocks!: Phaser.Physics.Arcade.Group;
@@ -230,7 +231,7 @@ export class PlanetScene extends Phaser.Scene {
         groundTop(wcol) - 46,
         'blaster'
       ) as Phaser.Physics.Arcade.Image;
-      gun.setData({ itemId: weapon.id, kind: 'weapon' });
+      gun.setData({ itemId: weapon.id, kind: 'weapon', claimId: `${this.planetId}:weapon:${weapon.id}` });
       this.tweens.add({
         targets: gun,
         y: gun.y - 6,
@@ -408,13 +409,15 @@ export class PlanetScene extends Phaser.Scene {
 
     this.physics.add.overlap(this.player, pickups, (_p, item) => {
       const it = item as Phaser.Physics.Arcade.Image;
-      if (!it.active || !this.trip.active(this.trip.planet)) return;
+      if (!it.active || this.rejected.has(it) || !this.trip.active(this.trip.planet)) return;
       const id = it.getData('claimId') as string | undefined;
       if (id) {
         const result = this.scout.progress.claim(this.trip.planet, id);
         if (result === 'storage-error') {
-          it.disableBody(true, false);
-          toast(this, 'No save space. Make room, then revisit this spot.');
+          // Keep the pickup in the world. Retry on a new approach, never
+          // every physics tick and never via a later unrelated metadata edit.
+          this.rejected.add(it);
+          toast(this, 'Could not save. Step away and try again.');
           return;
         }
         if (result !== 'granted') { it.destroy(); return; }
@@ -513,6 +516,7 @@ export class PlanetScene extends Phaser.Scene {
       this.events.off(Phaser.Scenes.Events.WAKE, onWake);
       this.events.off(Phaser.Scenes.Events.PAUSE, stopWalking);
       this.game.events.off('ss-eat', this.eat, this);
+      this.rejected.clear();
       this.trip.end();
       this.controls.destroy();
     });
@@ -534,7 +538,7 @@ export class PlanetScene extends Phaser.Scene {
   }
 
   private collect(itemId: string, kind: string, x: number, y: number): void {
-    if (kind !== 'treasure') state.addItem(itemId);
+    if (kind === 'food') state.addItem(itemId);
     audio.sfx('pickup');
     if (kind === 'weapon') {
       // A findable weapon — big celebratory moment + how-to-fire toast.
@@ -965,6 +969,9 @@ export class PlanetScene extends Phaser.Scene {
     this.elapsed += delta;
     const time = this.elapsed;
     if (!this.trip.active(this.trip.planet)) return;
+    for (const item of this.rejected) {
+      if (!item.active || !this.physics.overlap(this.player, item)) this.rejected.delete(item);
+    }
     const frame = this.controls.sample(this.game.loop.frame);
     if (this.handleUI(frame.ui)) return;
     const intent: InputIntent = {

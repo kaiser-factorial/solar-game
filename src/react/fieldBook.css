@@ -94,3 +94,20 @@
   .field-book header { padding-block: 4px; }
   .fb-content { padding-block: 8px; }
 }
+
+.field-book .fb-warning {
+  pointer-events: none;
+  position: fixed;
+  z-index: 11;
+  left: 50%;
+  top: max(62px, calc(env(safe-area-inset-top) + 56px));
+  transform: translateX(-50%);
+  width: min(46vw, 350px);
+  padding: 6px 8px;
+  color: #fff2bb;
+  background: #431a2f;
+  border: 2px solid #ff978a;
+  font: bold 14px/1.2 system-ui, sans-serif;
+  text-align: center;
+}
+.field-book .fb-save-help { color: #ffbb9e; margin-bottom: 12px; }

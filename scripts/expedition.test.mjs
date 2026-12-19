@@ -84,9 +84,9 @@ test('an old shard unlocks travel without another heart or a fabricated claim', 
 
 test('even an unlocked second gate cannot substitute its reward into a live visit', () => {
   state.startTemporaryGuest('Scout');
-  state.addItem('spaceblaster');
+  assert.equal(state.claimBlaster('jupiter'), 'granted');
   state.openEntrance('moon', sword.id);
-  state.openEntrance('moon', vault.id);
+  assert.equal(state.openEntrance('moon', vault.id), 'granted');
   const trip = new Expedition('moon');
   const mixed = { ...vault, roomId: sword.roomId };
   assert.equal(trip.enter(mixed), null);
@@ -97,4 +97,22 @@ test('even an unlocked second gate cannot substitute its reward into a live visi
   trip.leave(origin);
   assert.throws(() => trip.participant(origin, input), /visit has ended/);
   assert.equal(state.save.inventory[vault.rewardId], undefined);
+});
+
+test('the Spaceblaster belongs to one active Jupiter visit', () => {
+  state.startTemporaryGuest('Scout');
+  const id = 'jupiter:weapon:spaceblaster';
+  const other = new Expedition('moon');
+  assert.equal(other.participant(other.planet, input).progress.claim(other.planet, id), 'invalid');
+  const trip = new Expedition('jupiter');
+  const { progress } = trip.participant(trip.planet, input);
+  assert.equal(progress.claim(other.planet, id), 'invalid');
+  assert.equal(progress.claim(trip.planet, 'jupiter:weapon:unknown'), 'invalid');
+  assert.equal(progress.hasAbility('spaceblaster'), false);
+  assert.equal(progress.claim(trip.planet, id), 'granted');
+  assert.equal(progress.hasAbility('spaceblaster'), true);
+  assert.equal(progress.claim(trip.planet, id), 'already-owned');
+  trip.end();
+  assert.equal(progress.claim(trip.planet, id), 'invalid');
+  assert.equal(state.save.inventory.spaceblaster, 1);
 });
