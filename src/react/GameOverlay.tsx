@@ -85,11 +85,13 @@ export function GameOverlay({ game }: { game: Phaser.Game }) {
         )}
         {showHearts && (
           <div
-            className="px-pixelated"
+            className="px-pixelated px-game-hud-bars"
             style={{ position: 'absolute', left: 16, top: 8, width: 168, pointerEvents: 'none' }}
           >
             {/* cells=max so each pip is exactly one heart (the default cells=10
-                is meant for percentage-style HP pools, not our small 3-10 count) */}
+                is meant for percentage-style HP pools, not our small 3-10 count).
+                px-game-hud-bars makes cells compress to fit the fixed width as
+                max grows, instead of overflowing past it. */}
             <HealthBar kind="hp" value={hearts.current} max={hearts.max} cells={hearts.max} label="HP" />
           </div>
         )}
