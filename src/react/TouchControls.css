@@ -95,3 +95,18 @@
   .ss-tools [data-control="journal"] { grid-area: 2 / 2; }
   .ss-tools [data-control="toggleSound"] { grid-area: 3 / 2; }
 }
+
+/* Keep the contact area fixed as the current action changes. */
+.ss-actions button[data-hint] {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  opacity: 1;
+  box-shadow: 0 0 0 2px #060c20, 0 0 0 4px var(--ink), inset 0 -3px #0005;
+}
+.ss-actions button[data-hint] svg { width: 21px; }
+.ss-actions button[data-hint] span {
+  pointer-events: none;
+  font: 800 12px/14px system-ui, sans-serif;
+}

@@ -87,7 +87,7 @@ export class MoonGate {
     this.message.setVisible(near);
     if (!near) return;
     const text = this.open
-      ? this.completed ? 'Cleared!  E / Use to revisit' : 'E / Use to enter'
+      ? this.completed ? 'Cleared!  E / Enter to revisit' : 'E / Enter'
       : hasAbility && this.secret.requires?.ability === 'spaceblaster'
         ? 'Blast the lock from the side!' : this.secret.clue;
     if (this.message.text !== text) this.message.setText(text);

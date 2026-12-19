@@ -1,3 +1,4 @@
+import { publishHint } from '../input/hints';
 import Phaser from 'phaser';
 import type { EventOrigin, PlayerContext, SecretDef, UICommand } from '../contracts/game';
 import { Player } from '../entities/Player';
@@ -53,6 +54,7 @@ export class SecretRoomScene extends Phaser.Scene {
     this.events.on(Phaser.Scenes.Events.PAUSE, stopWalking);
     this.game.events.on('ss-eat', this.eat, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      publishHint(this, null);
       this.leaving = true;
       this.events.off(Phaser.Scenes.Events.PAUSE, stopWalking);
       this.game.events.off('ss-eat', this.eat, this);
@@ -81,7 +83,7 @@ export class SecretRoomScene extends Phaser.Scene {
 
     txt(this, 480, 37, MOON_LABELS[secret.id].name, 24).setFontStyle('bold')
       .setBackgroundColor('#0b1026').setPadding(10, 4);
-    txt(this, layout.exit * TILE, y - 102, 'E / Use • Exit', 17, '#adffe9')
+    txt(this, layout.exit * TILE, y - 102, 'E / Exit', 17, '#adffe9')
       .setBackgroundColor('#0b1026').setPadding(6, 4);
     this.hint = txt(this, 480, 70, '', 18, '#fff4cc').setBackgroundColor('#0b1026').setPadding(8, 4);
     this.hint.setText(layout.vents.length ? 'Jump over the red spikes!' : 'Hop up the crystal steps!');
@@ -124,7 +126,7 @@ export class SecretRoomScene extends Phaser.Scene {
     const check = this.add.graphics({ x: col * TILE, y: row * TILE - 82 });
     check.fillStyle(0x0b1026).fillCircle(0, 0, 18);
     check.lineStyle(5, 0x72ffdf).beginPath().moveTo(-10, 0).lineTo(-3, 7).lineTo(10, -8).strokePath();
-    this.hint.setText(`${MOON_LABELS[this.visit.secret.id].reward} found!  E / Use to return`);
+    this.hint.setText(`${MOON_LABELS[this.visit.secret.id].reward} found!  E / Exit to return`);
   }
 
   private collect(): void {
@@ -183,7 +185,9 @@ export class SecretRoomScene extends Phaser.Scene {
     const { moveX, aimX, aimY, presses } = frame;
     const nearExit = Math.abs(this.player.x - this.layout.exit * TILE) < 68 &&
       this.player.y > this.layout.floor * TILE - 96;
-    if (presses.includes('interact') && (nearExit || this.claimed)) {
+    const canExit = nearExit || this.claimed;
+    publishHint(this, canExit ? 'Exit' : null);
+    if (presses.includes('interact') && canExit) {
       this.leave(false);
       return;
     }

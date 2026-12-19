@@ -159,6 +159,16 @@ export function FieldBook({ game, place }: { game: Phaser.Game; place: Place }) 
     };
   }, [game]);
 
+  useEffect(() => {
+    if (!playing) return;
+    // Returning from another app should never resume combat behind a menu.
+    const pause = () => {
+      if (document.hidden) setPanel(current => current ?? 'pause');
+    };
+    document.addEventListener('visibilitychange', pause);
+    return () => document.removeEventListener('visibilitychange', pause);
+  }, [playing]);
+
   useLayoutEffect(() => {
     if (!frozen || !playing) return;
     const key = place === 'room' ? 'SecretRoom' : 'Planet';
@@ -191,7 +201,7 @@ export function FieldBook({ game, place }: { game: Phaser.Game; place: Place }) 
   }, [frozen, rotate, playing]);
 
   return <>
-    {playing && <TouchControls game={game} disabled={frozen} />}
+    {playing && <TouchControls game={game} place={place} disabled={frozen} />}
     {createPortal(<div className="field-book">
       {state.saveFailed && !frozen && <div className="fb-warning" data-save-warning role="alert">
         Couldn't save. Check storage and other tabs.
@@ -210,7 +220,7 @@ export function FieldBook({ game, place }: { game: Phaser.Game; place: Place }) 
         </header>
         <div className="fb-content" key={rotate ? 'rotate' : panel}>
           {state.saveFailed && <p className="fb-save-help" role="alert">
-            Couldn't save. Check storage and other tabs. Come back to the item to try again.
+            Couldn't save. Check storage and other tabs. If a pickup stays on screen, step away and come back to try again.
           </p>}
           {rotate ? <p>Turn your device sideways to play. Your adventure is paused.</p>
             : panel === 'worlds' ? <Destinations land={id => {

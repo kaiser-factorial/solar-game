@@ -96,20 +96,23 @@ export class StarMapScene extends Phaser.Scene {
 
     // UI chrome
     txt(this, 16, 20, 'MOON SHARD', 20, '#ffe08a').setOrigin(0, 0.5);
-    txt(
+    const status = () => `Scout ${state.playerName} • ${state.status}`;
+    const profile = txt(
       this,
       16,
       44,
-      `Scout ${state.playerName} • ${state.status}`,
+      status(),
       14,
       '#9fb0d8'
     ).setOrigin(0, 0.5);
+    const unsubscribe = state.onChange(() => profile.setText(status()));
     this.drawStatusRow();
     this.game.events.on('ss-travel', this.travel, this);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.handleClick(p));
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.handleHover(p));
-    this.input.keyboard!.on('keydown-M', () => {
+    this.input.keyboard!.on('keydown-M', (event: KeyboardEvent) => {
+      if (event.repeat || isSettingsOpen() || document.querySelector('dialog[open]')) return;
       toast(this, audio.toggle() ? 'Sound ON' : 'Sound OFF');
     });
     const onWake = () => {
@@ -118,6 +121,7 @@ export class StarMapScene extends Phaser.Scene {
     };
     this.events.on(Phaser.Scenes.Events.WAKE, onWake);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      unsubscribe();
       this.game.events.off('ss-travel', this.travel, this);
       this.events.off(Phaser.Scenes.Events.WAKE, onWake);
       this.statusRow = undefined;

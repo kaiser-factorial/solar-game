@@ -1,6 +1,7 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type Phaser from 'phaser';
+import { getHint } from '../input/hints';
 import { getActiveInput } from '../input/manager';
 import { opensDialog, type Control } from '../input/source';
 import { state } from '../systems/save';
@@ -38,12 +39,19 @@ const buttons: Record<Control, [label: string, shape: string]> = {
 
 interface Props {
   game: Phaser.Game;
+  place: 'planet' | 'room';
   disabled?: boolean;
 }
 
 /** This layer uses viewport pixels, independent of Phaser's FIT transform. */
-export function TouchControls({ game, disabled = false }: Props) {
+export function TouchControls({ game, place, disabled = false }: Props) {
   const touch = useSyncExternalStore(subscribeTouch, hasTouch);
+  const subscribeHint = useCallback((notify: () => void) => {
+    game.events.on('ss-action-hint', notify);
+    return () => { game.events.off('ss-action-hint', notify); };
+  }, [game]);
+  const hint = useSyncExternalStore(subscribeHint, () =>
+    getHint(game.scene.getScene(place === 'room' ? 'SecretRoom' : 'Planet')));
   const equipped = useSyncExternalStore(onProgress, hasBlaster);
   useEffect(() => {
     if (disabled) getActiveInput(game)?.reset('menu');
@@ -52,11 +60,15 @@ export function TouchControls({ game, disabled = false }: Props) {
 
   function button(control: Control) {
     const [label, shape] = buttons[control];
+    const target = hint === 'Sword' ? 'attack' : hint === 'Blast' ? 'blast' : 'interact';
+    const caption = target === control && hint ? hint : undefined;
     return (
       <button
         type="button"
         aria-label={label}
+        aria-description={caption}
         data-control={control}
+        data-hint={caption}
         onContextMenu={(event) => event.preventDefault()}
         onTouchEnd={(event) => {
           // A delayed compatibility click could land on the newly opened dialog.
@@ -76,6 +88,7 @@ export function TouchControls({ game, disabled = false }: Props) {
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d={shape} fill="currentColor" fillRule="evenodd" />
         </svg>
+        {caption && <span aria-hidden="true">{caption}</span>}
       </button>
     );
   }

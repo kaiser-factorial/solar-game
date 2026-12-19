@@ -91,6 +91,17 @@ export class Portals {
     audio.sfx('pickup');
   }
 
+  actionHint(): 'Enter' | 'Sword' | 'Blast' | null {
+    const gate = this.near;
+    if (!gate) return null;
+    const inReach = Math.abs(this.player.x - gate.sensor.x) <= 64;
+    if (this.open(gate)) return inReach ? 'Enter' : null;
+    if (gate.secret.requires?.ability === 'spaceblaster') {
+      return this.scout.progress.hasAbility('spaceblaster') ? 'Blast' : null;
+    }
+    return inReach ? 'Sword' : null;
+  }
+
   update(interact: boolean): boolean {
     const { player, trip } = this;
     if (!this.gates.length || !trip.active(trip.planet)) return false;

@@ -1,3 +1,4 @@
+import { publishHint } from '../input/hints';
 import Phaser from 'phaser';
 import { BALANCE } from '../systems/balance';
 import { mulberry32 } from '../systems/rng';
@@ -513,6 +514,7 @@ export class PlanetScene extends Phaser.Scene {
     this.events.on(Phaser.Scenes.Events.PAUSE, stopWalking);
     this.game.events.on('ss-eat', this.eat, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      publishHint(this, null);
       this.events.off(Phaser.Scenes.Events.WAKE, onWake);
       this.events.off(Phaser.Scenes.Events.PAUSE, stopWalking);
       this.game.events.off('ss-eat', this.eat, this);
@@ -521,7 +523,7 @@ export class PlanetScene extends Phaser.Scene {
       this.controls.destroy();
     });
 
-    this.rocketHint = txt(this, this.rocketX, groundTop(3) - 80, 'E — fly home', 14, '#ffe08a')
+    this.rocketHint = txt(this, this.rocketX, groundTop(3) - 80, 'E / Fly home', 14, '#ffe08a')
       .setDepth(10)
       .setVisible(false);
 
@@ -545,7 +547,7 @@ export class PlanetScene extends Phaser.Scene {
       state.flush();
       this.game.events.emit('ss-celebrate', { variant: 'sparkles', tone: 'success' });
       this.banner('SPACEBLASTER GET!', this.accentColor);
-      toast(this, 'Press B to blast monsters from afar!');
+      toast(this, 'Tap Blast or press B to fire!');
       return;
     }
     if (kind === 'treasure') {
@@ -912,7 +914,7 @@ export class PlanetScene extends Phaser.Scene {
       const bonus = state.save.hearts.max > oldMax ? '  +1 ♥' : '';
       this.banner(`${this.def.name.toUpperCase()} SHARD GET!${bonus}`, ORB_COLORS[this.planetId]);
       this.relocateRocket(orbX);
-      toast(this, 'Your ride is here — press E to fly home!');
+      toast(this, 'Your ride is here! Tap Fly or press E.');
     });
   }
 
@@ -992,6 +994,7 @@ export class PlanetScene extends Phaser.Scene {
     // fly home
     const nearRocket = Math.abs(this.player.x - this.rocketX) < 60;
     this.rocketHint.setVisible(nearRocket);
+    publishHint(this, nearRocket ? 'Fly' : this.portals.actionHint());
     if (intent.interact && nearRocket) {
       state.save.currentPlanet = '';
       state.touch();
