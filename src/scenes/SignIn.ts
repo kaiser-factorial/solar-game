@@ -1,16 +1,53 @@
 import Phaser from 'phaser';
 import { state } from '../systems/save';
+import { exportGuest, previewGuest } from '../systems/profiles';
 import { configured, signInWithNamePin, signOutUser } from '../lib/supabase';
-import { txt, sprinkleStars } from '../systems/ui';
+import { sprinkleStars } from '../systems/ui';
 
-/** Keep kid-typed names safe to drop into innerHTML. */
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string
-  );
-}
+// Keep the form outside Phaser's FIT transform so touch targets retain their CSS size.
+const style = `
+  #ss-lobby {
+    position: fixed; inset: 0; z-index: 20; overflow: auto; overscroll-behavior: contain;
+    display: flex; padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    color: #eaf2ff; text-align: center; font: 16px/1.35 "Courier New", monospace;
+    background: radial-gradient(ellipse at 50% 95%, #28318370, transparent 70%);
+    touch-action: pan-y;
+  }
+  #ss-lobby section { width: min(100%, 380px); margin: auto; }
+  #ss-lobby h1 {
+    margin: 0 0 10px; color: #ffe08a; font: bold clamp(28px, 7vh, 48px)/1 "Courier New", monospace;
+    letter-spacing: .08em; text-shadow: 0 4px #603453;
+  }
+  #ss-lobby h2, #ss-lobby p { margin: 0; font: inherit; }
+  #ss-lobby h2 { font-size: 20px; font-weight: bold; }
+  #ss-lobby .ss-welcome-name { font-size: 28px; font-weight: bold; }
+  #ss-lobby nav { display: grid; gap: 10px; }
+  #ss-lobby button, #ss-lobby input {
+    width: 100%; min-height: 48px; box-sizing: border-box; border-radius: 10px;
+    padding: 8px 12px; font: bold 17px/1.2 "Courier New", monospace;
+    overflow-wrap: anywhere; color: #eaf2ff; border: 2px solid #5166a3; background: #101530;
+  }
+  #ss-lobby input { text-align: center; }
+  #ss-lobby button { cursor: pointer; touch-action: manipulation; }
+  #ss-lobby button.primary { background: #1c3f7a; border-color: #7fd4ff; }
+  #ss-lobby button:hover { background: #2a508c; }
+  #ss-lobby :focus-visible { outline: 3px solid #ffe08a; outline-offset: 1px; }
+  #ss-lobby .subtle { font-size: 14px; color: #b1c5f5; }
+  #ss-lobby #ss-msg { color: #ffe08a; margin-top: 8px; }
+  #ss-lobby .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  @media (max-height: 460px) {
+    #ss-lobby h1 { font-size: 26px; margin-bottom: 6px; }
+    #ss-lobby nav { gap: 6px; }
+    #ss-lobby .ss-welcome-name { font-size: 23px; }
+  }
+`;
 
 export class SignInScene extends Phaser.Scene {
+  private lobby!: HTMLElement;
+  private actions!: HTMLElement;
+  private pending = false;
+
   constructor() {
     super('SignIn');
   }
@@ -18,130 +55,188 @@ export class SignInScene extends Phaser.Scene {
   create(): void {
     this.game.events.emit('ss-scene', 'signin');
     sprinkleStars(this);
-    txt(this, 480, 90, 'MOON SHARD', 52, '#ffe08a');
-
-    // A saved character means someone has played on this computer (or is signed
-    // in online). Greet them and let them Continue or hand off to a New player,
-    // rather than silently dropping straight into their save.
-    if (state.character) {
-      this.showWelcomeBack();
-    } else {
-      this.showSignInForm();
-    }
+    this.pending = false;
+    const lobby = this.lobby = document.createElement('div');
+    lobby.id = 'ss-lobby';
+    lobby.innerHTML = `<style>${style}</style><section>
+      <h1>MOON SHARD</h1>
+      <nav id="ss-main" aria-label="Choose a scout"></nav>
+      <p id="ss-msg" class="subtle" role="status"></p>
+    </section>`;
+    this.actions = lobby.querySelector('nav')!;
+    document.body.appendChild(lobby);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => lobby.remove());
+    this.showHome();
+    this.message(state.warning);
   }
 
-  // ---- returning player ---------------------------------------------------
-
-  private showWelcomeBack(): void {
-    txt(this, 480, 150, 'Welcome back!', 24);
-    const name = escapeHtml(state.playerName || 'Scout');
-    const where = state.authed ? 'saved online ✓' : 'saved on this computer';
-    // Guests share a single local slot, so a new guest replaces this game. The
-    // real way to keep two separate games is a name + PIN each — nudge toward it.
-    const guestWarn = state.authed
-      ? ''
-      : '<br>(This computer only holds one guest game — use a name + PIN each to keep two separate ones!)';
-
-    const el = this.add.dom(480, 340).createFromHTML(`
-      <div class="ss-form">
-        <div class="ss-welcome-name">${name}</div>
-        <div class="ss-hint">${where}</div>
-        <div id="ss-main" class="ss-stack">
-          <button class="ss-btn" id="ss-continue">▶ Continue</button>
-          <button class="ss-btn ghost" id="ss-new">👋 New player</button>
-        </div>
-        <div id="ss-confirm" class="ss-stack" style="display:none;">
-          <div class="ss-hint">Start fresh as someone new?${guestWarn}</div>
-          <button class="ss-btn" id="ss-new-yes">Yes, I'm new</button>
-          <button class="ss-btn ghost" id="ss-new-cancel">Never mind</button>
-        </div>
-      </div>
-    `);
-
-    el.addListener('click');
-    el.on('click', (ev: Event) => {
-      const id = (ev.target as HTMLElement)?.id;
-      if (id === 'ss-continue') this.scene.start('StarMap');
-      else if (id === 'ss-new') this.toggleConfirm(el, true);
-      else if (id === 'ss-new-cancel') this.toggleConfirm(el, false);
-      else if (id === 'ss-new-yes') void this.startNewPlayer(el);
-    });
+  private message(text: string): void {
+    this.lobby.querySelector('#ss-msg')!.textContent = text;
   }
 
-  private toggleConfirm(el: Phaser.GameObjects.DOMElement, show: boolean): void {
-    const main = el.getChildByID('ss-main') as HTMLElement | null;
-    const confirm = el.getChildByID('ss-confirm') as HTMLElement | null;
-    if (main) main.style.display = show ? 'none' : 'flex';
-    if (confirm) confirm.style.display = show ? 'flex' : 'none';
+  private screen(markup: string): void {
+    this.actions.innerHTML = markup;
+    this.lobby.scrollTop = 0;
+    this.message('');
   }
 
-  private async startNewPlayer(el: Phaser.GameObjects.DOMElement): Promise<void> {
-    const yes = el.getChildByID('ss-new-yes') as HTMLButtonElement | null;
-    if (yes) {
-      yes.disabled = true;
-      yes.textContent = 'One sec…';
-    }
-    // Sign out any online session AND wipe local state, so the next player
-    // starts from a clean slate (and their own name+PIN loads their own save,
-    // not this one). signOutUser handles both the guest and online cases.
-    await signOutUser();
-    this.scene.restart(); // no character now → renders the sign-in form
+  private button(id: string, text: string, click: () => void | Promise<void>, parent = this.actions): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = id;
+    button.textContent = text;
+    button.onclick = async () => {
+      if (this.pending) return;
+      this.pending = true;
+      const lobby = this.lobby;
+      try {
+        await click();
+      } catch {
+        if (this.lobby === lobby) this.message('Could not open or save this scout. Try again after checking storage.');
+      } finally {
+        if (this.lobby === lobby) this.pending = false;
+      }
+    };
+    parent.appendChild(button);
+    return button;
   }
 
-  // ---- first-time / new player -------------------------------------------
-
-  private showSignInForm(): void {
-    txt(this, 480, 140, "Who's playing?", 24);
-
-    const online = configured();
-    const el = this.add.dom(480, 330).createFromHTML(`
-      <div class="ss-form">
-        <input id="ss-name" maxlength="12" placeholder="your name" autocomplete="off" />
-        <input id="ss-pin" maxlength="4" inputmode="numeric" type="password"
-               placeholder="4-digit secret PIN" autocomplete="off" />
-        ${online ? '<button class="ss-btn" id="ss-play">🚀 Play!</button>' : ''}
-        <button class="ss-btn ghost" id="ss-guest">Play as guest (saves on this computer)</button>
-        <div class="ss-msg" id="ss-msg">${
-          online ? 'Your PIN keeps your save safe — remember it!' : 'Online saves are not set up yet.'
-        }</div>
-      </div>
-    `);
-    el.addListener('click');
-    el.on('click', (ev: Event) => {
-      const id = (ev.target as HTMLElement)?.id;
-      if (id === 'ss-play') void this.tryPlay(el);
-      if (id === 'ss-guest') this.playAsGuest(el);
-    });
-  }
-
-  private field(el: Phaser.GameObjects.DOMElement, id: string): string {
-    return ((el.getChildByID(id) as HTMLInputElement)?.value ?? '').trim();
-  }
-
-  private msg(el: Phaser.GameObjects.DOMElement, s: string): void {
-    const m = el.getChildByID('ss-msg') as HTMLElement;
-    if (m) m.textContent = s;
-  }
-
-  private playAsGuest(el: Phaser.GameObjects.DOMElement): void {
-    state.playerName = this.field(el, 'ss-name') || 'Scout';
-    state.authed = false;
-    state.touch();
-    this.next();
-  }
-
-  private async tryPlay(el: Phaser.GameObjects.DOMElement): Promise<void> {
-    const name = this.field(el, 'ss-name');
-    const pin = this.field(el, 'ss-pin');
-    if (name.length < 2) return this.msg(el, 'Type your name first (2+ letters)!');
-    if (!/^\d{4}$/.test(pin)) return this.msg(el, 'Your PIN needs exactly 4 numbers.');
-    this.msg(el, 'Connecting to mission control…');
-    const r = await signInWithNamePin(name, pin);
-    if (!r.ok) return this.msg(el, r.error ?? 'Something went wrong — try again!');
-    this.next();
+  private pair(): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'pair';
+    this.actions.appendChild(row);
+    return row;
   }
 
   private next(): void {
     this.scene.start(state.character ? 'StarMap' : 'CharacterCreator');
+  }
+
+  private showHome(): void {
+    if (!state.profileId) return this.showNew();
+    this.screen(`<h2>Welcome back!</h2><div class="ss-welcome-name"></div><p class="subtle"></p>`);
+    this.actions.querySelector('.ss-welcome-name')!.textContent = state.playerName;
+    this.actions.querySelector('p')!.textContent = state.status;
+    this.button('ss-continue', '▶ Continue', () => this.next()).className = 'primary';
+    if (state.guests().some(p => p.owner.profileId !== state.profileId)) {
+      this.button('ss-switch', 'Switch scout', () => this.showGuests());
+    }
+    this.button('ss-new', 'New player', () => {
+      this.screen(state.temporary
+        ? '<h2>Leave this temporary game?</h2><p>This scout will be lost.</p>'
+        : '<h2>Start a new scout?</h2><p>Your current game stays safe on this device.</p>');
+      this.button('ss-new-yes', 'Yes, start fresh', async () => {
+        await signOutUser();
+        this.showNew();
+        this.message(state.warning);
+      }).className = 'primary';
+      this.button('ss-new-cancel', 'Never mind', () => this.showHome());
+    });
+    if (!state.authed && !state.temporary) this.transferButtons(true);
+  }
+
+  private showGuests(): void {
+    this.screen('<h2>Choose a local scout</h2>');
+    for (const profile of state.guests()) {
+      const id = profile.owner.profileId;
+      const title = `${profile.playerName} · ${profile.save.orbs.length} shards · ${id.slice(0, 4)}`;
+      const button = this.button('ss-guest-' + id, title, async () => {
+        if (state.authed) await signOutUser();
+        state.switchGuest(id);
+        this.showHome();
+      });
+      button.dataset.profileId = id;
+    }
+    this.button('ss-back', 'Back', () => this.showHome());
+  }
+
+  private showNew(): void {
+    this.screen(`<h2>Who's playing?</h2>
+      <input id="ss-name" aria-label="Scout name" maxlength="12" placeholder="Your name" autocomplete="off">`);
+    const name = () => this.lobby.querySelector<HTMLInputElement>('#ss-name')!.value.trim();
+    this.button('ss-guest', 'Play as guest', () => {
+      const chosen = name() || 'Scout';
+      try {
+        state.startGuest(chosen);
+        this.next();
+      } catch {
+        this.screen('<h2>Storage is full or unavailable</h2><p>Progress in a temporary game will be lost when you leave.</p>');
+        this.button('ss-temporary', 'Play without saving', () => {
+          state.startTemporaryGuest(chosen);
+          this.next();
+        });
+        this.button('ss-back', 'Back', () => this.showHome());
+      }
+    }).className = 'primary';
+    if (state.guests().length) this.button('ss-switch', 'Switch scout', () => this.showGuests());
+    if (configured()) this.button('ss-online', 'Existing account', () => this.showLogin(name()));
+    this.transferButtons(false);
+    this.message('Guest games stay on this device.');
+  }
+
+  private showLogin(name: string): void {
+    this.screen(`<h2>Existing account</h2><p class="subtle">Cloud sync is paused. Progress stays on this device.</p>
+      <input id="ss-name" aria-label="Scout name" maxlength="12" placeholder="Your name" autocomplete="off">
+      <input id="ss-pin" aria-label="Secret PIN" maxlength="4" inputmode="numeric" type="password"
+        placeholder="4-digit PIN" autocomplete="off">`);
+    const field = (id: string) => this.lobby.querySelector<HTMLInputElement>(id)!;
+    field('#ss-name').value = name;
+    this.button('ss-play', 'Sign in', async () => {
+      const scout = field('#ss-name').value.trim();
+      const pin = field('#ss-pin').value;
+      if (scout.length < 2 || !/^\d{4}$/.test(pin)) return this.message('Enter your name and four-digit PIN.');
+      field('#ss-pin').value = '';
+      this.message('Opening your scout…');
+      const result = await signInWithNamePin(scout, pin);
+      if (!result.ok) return this.message(result.error ?? 'Could not sign in.');
+      this.next();
+    }).className = 'primary';
+    this.button('ss-back', 'Back', () => this.showNew());
+  }
+
+  private transferButtons(canExport: boolean): void {
+    const row = canExport ? this.pair() : this.actions;
+    if (canExport) {
+      this.button('ss-export', 'Export game', () => {
+        const file = new Blob([exportGuest(state.profileId)], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.download = 'moon-shard-' + state.profileId.slice(0, 8) + '.json';
+        link.href = URL.createObjectURL(file);
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }, row);
+    }
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.hidden = true;
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        if (file.size > 1_000_000) throw new Error();
+        const raw = await file.text();
+        if (!input.isConnected) return;
+        const profile = previewGuest(raw);
+        this.screen('<h2>Import as a separate scout?</h2><p></p>');
+        this.actions.querySelector('p')!.textContent = `${profile.playerName} • ${profile.save.orbs.length} shards`;
+        this.button('ss-import-confirm', 'Import game', () => {
+          try {
+            state.importGuest(raw);
+            this.showHome();
+          } catch {
+            this.message('This scout already exists or could not be saved.');
+          }
+        }).className = 'primary';
+        this.button('ss-back', 'Cancel', () => this.showHome());
+      } catch {
+        this.message('Choose an exported Moon Shard guest game.');
+      }
+    };
+    row.appendChild(input);
+    this.button('ss-import', 'Import game', () => {
+      input.value = '';
+      input.click();
+    }, row);
   }
 }
