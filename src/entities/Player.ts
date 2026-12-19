@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../systems/balance';
-import { state } from '../systems/save';
+import type { ProgressPort } from '../contracts/game';
 import type { InputIntent } from '../input/types';
 import { audio } from '../systems/audio';
 
@@ -11,7 +11,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private hitstunUntil = 0;
   private poweredUntil = 0;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, texture: string) {
+  constructor(
+    scene: Phaser.Scene, x: number, y: number, texture: string,
+    private readonly progress: Pick<ProgressPort, 'damage'>
+  ) {
     super(scene, x, y, texture);
     scene.add.existing(this);
     scene.physics.add.existing(this);
@@ -65,6 +68,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return false;
   }
 
+  protectUntil(time: number): void {
+    this.invulnUntil = Math.max(this.invulnUntil, time);
+  }
+
   hurt(amount: number, fromX: number, time: number): 'dead' | 'hit' | 'immune' {
     if (time < this.invulnUntil) return 'immune';
     this.invulnUntil = time + BALANCE.iframesMs;
@@ -79,6 +86,6 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       duration: BALANCE.iframesMs / 12,
       onComplete: () => this.setAlpha(1),
     });
-    return state.damage(amount) ? 'dead' : 'hit';
+    return this.progress.damage(amount) === 'dead' ? 'dead' : 'hit';
   }
 }

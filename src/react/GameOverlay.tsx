@@ -12,6 +12,7 @@ import {
 } from 'puxel';
 import { state } from '../systems/save';
 import { getScene, subscribeScene } from './sceneStore';
+import { FieldBook } from './FieldBook';
 import { SettingsPanel } from './SettingsPanel';
 import { CharacterCreatorPanel } from './CharacterCreatorPanel';
 
@@ -20,7 +21,7 @@ import { CharacterCreatorPanel } from './CharacterCreatorPanel';
  * Gameplay code stays Phaser-only; it just emits 'ss-scene' / 'ss-celebrate'
  * on game.events, and this component reacts. See src/react/mount.tsx.
  */
-export type SceneKey = 'boot' | 'signin' | 'creator' | 'starmap' | 'planet';
+export type SceneKey = 'boot' | 'signin' | 'creator' | 'starmap' | 'planet' | 'room';
 
 interface Celebration {
   id: number;
@@ -56,7 +57,7 @@ export function GameOverlay({ game }: { game: Phaser.Game }) {
 
   // HP is a live-combat resource — showing it on the star map (where nothing
   // can hurt you) is just clutter, per playtest feedback.
-  const showHearts = scene === 'planet';
+  const showHearts = scene === 'planet' || scene === 'room';
 
   return (
     <ThemeProvider defaultTheme="arcade" storageKey="moonshard-theme">
@@ -95,7 +96,9 @@ export function GameOverlay({ game }: { game: Phaser.Game }) {
             <HealthBar kind="hp" value={hearts.current} max={hearts.max} cells={hearts.max} label="HP" />
           </div>
         )}
-        {scene === 'planet' && (
+        {(scene === 'starmap' || scene === 'planet' || scene === 'room') &&
+          <FieldBook key={scene} game={game} place={scene} />}
+        {scene === 'planet' && !navigator.maxTouchPoints && !window.matchMedia('(any-pointer: coarse)').matches && (
           <div
             style={{
               position: 'absolute',
@@ -154,7 +157,7 @@ export function GameOverlay({ game }: { game: Phaser.Game }) {
               ·
             </span>
             <span>
-              <Kbd>I</Kbd> bag
+              <Kbd>I</Kbd> bag · <Kbd>L</Kbd> journal · <Kbd>Esc</Kbd> pause
             </span>
           </div>
         )}
