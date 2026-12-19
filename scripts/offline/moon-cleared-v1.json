@@ -1,0 +1,13 @@
+{
+  "save": {
+    "version": 1,
+    "settings": { "controls": "keyboard", "sound": "off" },
+    "hearts": { "max": 4, "current": 4 },
+    "orbs": ["moon"],
+    "currentPlanet": "",
+    "inventory": { "moon-silver": 7, "star-berry": 0 },
+    "planets": { "moon": { "treasureFound": 7, "bossDefeated": true } }
+  },
+  "character": { "skin": 0, "hair": 1, "suit": 3, "visor": 0, "accessory": 0, "pattern": 0 },
+  "playerName": "Scout"
+}
