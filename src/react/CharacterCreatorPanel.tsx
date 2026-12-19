@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import type Phaser from 'phaser';
 import { Icon, Button } from 'puxel';
 import type { Character } from '../systems/save';
+import { getCreatorSnapshot, subscribeScene } from './sceneStore';
 
 const SLOTS: (keyof Character)[] = ['skin', 'hair', 'suit', 'visor', 'accessory', 'pattern'];
 const SLOT_LABELS: Record<keyof Character, string> = {
@@ -13,11 +14,6 @@ const SLOT_LABELS: Record<keyof Character, string> = {
   pattern: 'Pattern',
 };
 
-interface SyncPayload {
-  ch: Character;
-  names: Record<string, string[]>;
-}
-
 /**
  * Chrome for the character creator — Phaser owns only the live sprite
  * preview (necessarily canvas-rendered); this panel is the interactive UI,
@@ -27,15 +23,7 @@ interface SyncPayload {
  * data flow as the rest of the Phaser<->React bridge in this app.
  */
 export function CharacterCreatorPanel({ game }: { game: Phaser.Game }) {
-  const [sync, setSync] = useState<SyncPayload | null>(null);
-
-  useEffect(() => {
-    const onSync = (payload: SyncPayload) => setSync(payload);
-    game.events.on('ss-creator-sync', onSync);
-    return () => {
-      game.events.off('ss-creator-sync', onSync);
-    };
-  }, [game]);
+  const sync = useSyncExternalStore(subscribeScene, () => getCreatorSnapshot(game));
 
   if (!sync) return null;
   const { ch, names } = sync;
