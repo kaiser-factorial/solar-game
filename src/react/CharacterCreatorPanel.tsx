@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type Phaser from 'phaser';
 import { Icon, Button } from 'puxel';
 import type { Character } from '../systems/save';
@@ -25,34 +25,21 @@ const SLOT_LABELS: Record<keyof Character, string> = {
 export function CharacterCreatorPanel({ game }: { game: Phaser.Game }) {
   const sync = useSyncExternalStore(subscribeScene, () => getCreatorSnapshot(game));
 
+  // A rotation can refresh Phaser's bounds while the portrait preview is
+  // raised. Restore hit testing for the next scene once that CSS is gone.
+  useEffect(() => () => {
+    if (game.scale?.canvasBounds) game.scale.updateBounds();
+  }, [game]);
+
   if (!sync) return null;
   const { ch, names } = sync;
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 0,
-        pointerEvents: 'none',
-        fontFamily: '"Courier New", monospace',
-      }}
-    >
-      <div
-        style={{
-          position: 'absolute',
-          left: 335,
-          top: 165,
-          right: 12,
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          columnGap: 28,
-          rowGap: 14,
-          pointerEvents: 'auto',
-        }}
-      >
+    <div className="ss-creator">
+      <div className="ss-choices">
         {SLOTS.map((slot) => (
-          <div key={slot} style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#9fb0d8' }}>
-            <span style={{ width: 72, fontSize: 15 }}>{SLOT_LABELS[slot]}</span>
+          <div className="ss-choice" key={slot}>
+            <span className="ss-slot">{SLOT_LABELS[slot]}</span>
             <Button
               icon
               size="sm"
@@ -61,7 +48,7 @@ export function CharacterCreatorPanel({ game }: { game: Phaser.Game }) {
             >
               <Icon name="angle-left" />
             </Button>
-            <span style={{ width: 88, textAlign: 'center', color: '#eaf2ff', fontSize: 14 }}>
+            <span className="ss-option" aria-live="polite">
               {names[slot]?.[ch[slot]] ?? ''}
             </span>
             <Button
@@ -75,37 +62,11 @@ export function CharacterCreatorPanel({ game }: { game: Phaser.Game }) {
           </div>
         ))}
       </div>
-
-      <div
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 78,
-          display: 'flex',
-          justifyContent: 'center',
-          pointerEvents: 'auto',
-        }}
-      >
-        {/* Deliberately small/unassuming per feedback — kids didn't know what
-            the old giant dice button meant, so it shouldn't compete visually
-            with the real call to action below. */}
+      <div className="ss-launch">
+        {/* Keep the dice secondary to the launch action. */}
         <Button variant="ghost" size="sm" onClick={() => game.events.emit('ss-creator-randomize')}>
           🎲 Randomize
         </Button>
-      </div>
-
-      <div
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 24,
-          display: 'flex',
-          justifyContent: 'center',
-          pointerEvents: 'auto',
-        }}
-      >
         <Button variant="primary" size="lg" pixel onClick={() => game.events.emit('ss-creator-done')}>
           🚀 BLAST OFF!
         </Button>
