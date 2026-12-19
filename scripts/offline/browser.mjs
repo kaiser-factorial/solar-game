@@ -29,6 +29,7 @@ export async function offlineSite() {
   return { url, body };
 }
 
+const onlineControls = '#ss-play, #ss-online';
 const policy = "default-src 'self'; connect-src 'none'; worker-src 'none'; frame-src 'none'; " +
   "form-action 'none'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'";
 
@@ -64,15 +65,15 @@ export async function runCase(site, name, viewport, test) {
     page.on('pageerror', error => fail(error.message));
     page.on('error', error => fail(error.message));
     await page.exposeFunction('offlineFailure', fail);
-    await page.evaluateOnNewDocument(() => {
+    await page.evaluateOnNewDocument(selector => {
       addEventListener('securitypolicyviolation', e => window.offlineFailure('Blocked by ' + e.violatedDirective));
       new MutationObserver(() => {
-        if (document.querySelector('#ss-play')) window.offlineFailure('Online sign-in UI present. Rebuild offline.');
+        if (document.querySelector(selector)) window.offlineFailure('Online sign-in UI present. Rebuild offline.');
       }).observe(document, { childList: true, subtree: true });
-    });
+    }, onlineControls);
     await page.goto(site.url.href);
     await page.waitForSelector('#ss-guest', { visible: true });
-    assert.equal(await page.$('#ss-play'), null, 'Online sign-in UI present. Rebuild offline.');
+    assert.equal(await page.$(onlineControls), null, 'Online sign-in UI present. Rebuild offline.');
     if (failure) throw failure;
     await test(page);
     if (failure) throw failure;
