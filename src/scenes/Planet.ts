@@ -149,8 +149,7 @@ export class PlanetScene extends Phaser.Scene {
         if (rng() < BALANCE.platformChance) {
           const width = 2 + Math.floor(rng() * 3);
           const stepsAbove = 2 + Math.floor(rng() * Math.max(1, platformMaxSteps - 1));
-          const { gravity, fps } = this.physics.world;
-          if (!blocksReturnPath(this.heights, i, width, stepsAbove, gravity.y, fps)) {
+          if (!blocksReturnPath(this.heights, i, width, stepsAbove)) {
             let highestTop = H;
             for (let c = i; c < i + width && c < cols; c++) highestTop = Math.min(highestTop, groundTop(c));
             const platformY = highestTop - stepsAbove * TILE;

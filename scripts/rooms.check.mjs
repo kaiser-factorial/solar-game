@@ -83,23 +83,24 @@ for (const gate of MOON_SECRETS) {
   const random = mulberry32(t.seed);
   const floor = generateHeights(random, t.width, t.verticality);
   assert.deepEqual(floor.slice(43,48), [3,2,2,2,2]);
-  const skip = (profile, steps = 2, gravity = g) =>
-    blocksReturnPath(profile, 1, 3, steps, gravity * 2600, 60);
+  const skip = (profile, steps = 2) => blocksReturnPath(profile, 1, 3, steps);
   assert.equal(skip([3,2,2,2,2]), true);
   assert.equal(skip([2,2,2,2,3]), true);
   assert.equal(skip([2,2,2,2,2]), false);
   assert.equal(skip([3,2,2,2,2], 3), false);
-  assert.equal(skip([3,2,2,2,2], 2, PLANETS.moon.gravity), false);
+  assert.equal(skip([10,9,8,7,6]), true); // Uranus left exit
+  assert.equal(skip([7,8,8,9,10]), true); // Uranus right exit
+  assert.equal(skip([11,11,11,10,9]), false); // Jupiter 95, no blocked exit
   const removed = [];
   for (let i = 10; i < t.width - 30; ) {
     if (random() >= BALANCE.platformChance) { i += 4; continue; }
     const width = 2 + Math.floor(random() * 3);
     const cap = Math.max(2, Math.floor(maxJumpTiles(g) * 0.65));
     const steps = 2 + Math.floor(random() * (cap - 1));
-    if (blocksReturnPath(floor, i, width, steps, g * 2600, 60)) removed.push(i);
+    if (blocksReturnPath(floor, i, width, steps)) removed.push(i);
     i += width + BALANCE.platformMinGapCols + Math.floor(random() * (BALANCE.platformMaxGapCols - BALANCE.platformMinGapCols));
   }
-  assert.deepEqual(removed, [44,95,123]);
+  assert.deepEqual(removed, [44,123]);
   const drops = Array.from({ length: c.treasure.count + c.food.count }, () =>
     8 + Math.floor(random() * (t.width - 38)));
   assert.equal(drops[1], 45);

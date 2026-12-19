@@ -17,20 +17,17 @@ export function maxJumpTiles(gravity: number): number {
 }
 
 /**
- * A two-step floating tile leaves a 48 px tunnel. The scout fits (42 px),
- * but cannot jump a 32 px step under it. Keep the path open where neither
- * side can rely on jumping over the tile from level ground. Include both
- * neighbors so the check catches a step immediately outside a flat tunnel.
+ * A low floating tile leaves 48 px over the highest ground. The 42 px
+ * scout can walk underneath but cannot jump a 32 px step on the way out.
+ * Check both exits. A sloped approach can also prevent jumping over the
+ * platform, even on worlds with a high jump from level ground.
  */
-export function blocksReturnPath(heights: readonly number[], start: number, width: number,
-  stepsAbove: number, gravityY: number, fps: number): boolean {
+export function blocksReturnPath(heights: readonly number[], start: number, width: number, stepsAbove: number): boolean {
   if (stepsAbove !== 2) return false;
-  // Arcade applies gravity before each fixed step. The continuous parabola
-  // overestimates the jump on Jupiter (80.3 px instead of 75.2 at 60 Hz).
-  const ticks = Math.floor(BALANCE.jumpVelocity * fps / gravityY);
-  const rise = ticks / fps * (BALANCE.jumpVelocity - gravityY * (ticks + 1) / (2 * fps));
-  if (rise >= (stepsAbove + 0.5) * BALANCE.tile) return false;
-  return heights.slice(Math.max(0, start - 1), start + width + 1).some(h => h !== heights[start]);
+  const end = start + width;
+  const highest = Math.max(...heights.slice(start, end));
+  return (heights[start] === highest && heights[start - 1] > highest) ||
+    (heights[end - 1] === highest && heights[end] > highest);
 }
 
 /**
