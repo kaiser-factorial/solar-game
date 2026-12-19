@@ -65,6 +65,13 @@ export class PlanetScene extends Phaser.Scene {
 
   init(data: { planetId: string }): void {
     this.planetId = data.planetId;
+    // Phaser reuses this scene. Cleared planets skip boss creation entirely,
+    // so drop the previous visit's objects before registering any colliders.
+    this.boss = null;
+    this.arenaWall = undefined;
+    this.activeBanner = undefined;
+    this.nextBlasterAt = 0;
+    this.pickupsSinceFlush = 0;
   }
 
   create(): void {
@@ -277,7 +284,7 @@ export class PlanetScene extends Phaser.Scene {
       });
     }
     this.bossRocks = this.physics.add.group();
-    this.events.on(
+    this.onVisitEvent(
       'boss-special',
       (payload: {
         type: string;
@@ -338,7 +345,7 @@ export class PlanetScene extends Phaser.Scene {
         }
       }
     );
-    this.events.on(
+    this.onVisitEvent(
       'monster-special',
       (payload: { type: string; x: number; y: number; targetX: number; targetY: number }) => {
         if (payload.type === 'shoot') {
@@ -488,12 +495,7 @@ export class PlanetScene extends Phaser.Scene {
     this.game.events.on('ss-activate-power', this.grantPowerup, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off('ss-activate-power', this.grantPowerup, this);
-      // Phaser reuses the scene instance and does NOT clear this.events listeners
-      // on shutdown — without this, every planet re-entry stacks another
-      // 'boss-special'/'monster-special' handler, so one boss volley fires N
-      // times (N× rocks, N× damage) and eventually buries the frame rate.
-      this.events.off('boss-special');
-      this.events.off('monster-special');
+      this.controls.destroy();
     });
 
     this.rocketHint = txt(this, this.rocketX, groundTop(3) - 80, 'E — fly home', 14, '#ffe08a')
@@ -504,6 +506,12 @@ export class PlanetScene extends Phaser.Scene {
     this.banner(def.name.toUpperCase(), hexToInt(def.palette.accent));
     audio.music(this.planetId as TrackName);
     state.flush();
+  }
+
+  // Scene event listeners survive shutdown. Remove only our own handler.
+  private onVisitEvent<T>(event: string, handler: (payload: T) => void): void {
+    this.events.on(event, handler);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(event, handler));
   }
 
   private collect(itemId: string, kind: string, x: number, y: number): void {
@@ -714,7 +722,7 @@ export class PlanetScene extends Phaser.Scene {
     for (const mon of this.monsters.getChildren().slice() as Monster[]) {
       if (mon?.active && this.slashOverlaps(slash, mon)) this.hitMonsterWithSlash(slash, mon);
     }
-    if (this.boss && this.slashOverlaps(slash, this.boss)) {
+    if (this.boss?.active && this.slashOverlaps(slash, this.boss)) {
       this.hitBossWithSlash(slash, this.boss);
     }
   }
@@ -925,7 +933,7 @@ export class PlanetScene extends Phaser.Scene {
       return true;
     });
 
-    if (this.boss) {
+    if (this.boss?.active) {
       if (!this.boss.awake && this.player.x > this.arenaX) {
         this.boss.wake(time);
         audio.sfx('boss');

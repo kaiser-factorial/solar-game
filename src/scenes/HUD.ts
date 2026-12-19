@@ -31,6 +31,8 @@ export class HUDScene extends Phaser.Scene {
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsub?.();
+      this.unsub = null;
+      this.panel = null;
       this.game.events.off('ss-boss', this.onBoss, this);
     });
   }
