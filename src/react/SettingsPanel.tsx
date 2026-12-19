@@ -32,7 +32,7 @@ function PlayGuide() {
         <tr key={action}><th scope="row">{action}</th><td><kbd>{keys}</kbd></td><td>{touch}</td></tr>
       )}</tbody>
     </table>
-    <p>Press E or tap the door to enter a room or fly home at your rocket.</p>
+    <p>The door button lights up with Fly, Enter or Exit. Tap it or press E.</p>
     <p>↑ and W also jump on a keyboard. Find the Spaceblaster on Jupiter to unlock Blast.</p>
   </section>;
 }
