@@ -119,6 +119,24 @@ function Bag({ eat }: { eat: (id: string) => void }) {
   </div>;
 }
 
+// Browsers can omit click when another finger is still resting on a
+// movement key. Only a fresh secondary tap on this same button can dismiss.
+// Normal taps, assistive activation and keyboard keep native click behavior.
+function DismissButton({ close, children }: { close: () => void; children: string }) {
+  const contact = useRef<number | null>(null);
+  return <button type="button" onClick={close}
+    onPointerDown={e => {
+      if (e.pointerType === 'touch' && !e.isPrimary) contact.current = e.pointerId;
+    }}
+    onPointerCancel={e => { if (contact.current === e.pointerId) contact.current = null; }}
+    onPointerUp={e => {
+      if (contact.current !== e.pointerId) return;
+      contact.current = null;
+      if (e.currentTarget.contains(document.elementFromPoint(e.clientX, e.clientY))) close();
+    }}
+  >{children}</button>;
+}
+
 export function FieldBook({ game, place }: { game: Phaser.Game; place: Place }) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [portrait, setPortrait] = useState(() => innerHeight > innerWidth);
@@ -185,7 +203,7 @@ export function FieldBook({ game, place }: { game: Phaser.Game; place: Place }) 
         if (!rotate) setPanel(null);
       }}>
         <header><h2 id="fb-title">{rotate ? 'Turn your screen' : panel && titles[panel]}</h2>
-          {!rotate && <button onClick={() => setPanel(null)}>Close</button>}
+          {!rotate && <DismissButton close={() => setPanel(null)}>Close</DismissButton>}
         </header>
         <div className="fb-content" key={rotate ? 'rotate' : panel}>
           {rotate ? <p>Turn your device sideways to play. Your adventure is paused.</p>
@@ -196,7 +214,7 @@ export function FieldBook({ game, place }: { game: Phaser.Game; place: Place }) 
             : panel === 'journal' ? <Journal />
             : panel === 'inventory' ? <Bag eat={id => game.events.emit('ss-eat', id)} />
             : <div className="fb-options">
-                <button onClick={() => setPanel(null)}>Resume</button>
+                <DismissButton close={() => setPanel(null)}>Resume</DismissButton>
                 <button onClick={() => setPanel('inventory')}>Bag</button>
                 <button onClick={() => setPanel('journal')}>Journal</button>
                 <button onClick={() => audio.toggle()}>Sound {audio.enabled ? 'on' : 'off'}</button>
