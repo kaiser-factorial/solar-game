@@ -126,7 +126,15 @@ export class Portals {
     this.near = undefined;
     const data: RoomLaunch = {
       origin, secret, completed: completed(),
-      makePlayer: room => trip.participant(origin, createInputSource(room), secret),
+      makePlayer: room => {
+        // ScenePlugin launches are queued. Mount menus only after the
+        // destination is active so orientation changes can pause it.
+        room.events.once(Phaser.Scenes.Events.CREATE, () => {
+          scene.game.events.emit('ss-scene', 'room');
+          audio.music(secret.requires?.ability === 'spaceblaster' ? 'neptune' : 'saturn');
+        });
+        return trip.participant(origin, createInputSource(room), secret);
+      },
       onUI: this.ui,
       leave: died => {
         if (back.parent !== trip.planet || !trip.leave(origin)) return;
@@ -140,15 +148,11 @@ export class Portals {
         this.scout.input.reset('scene');
         scene.scene.wake('Planet');
         scene.scene.wake('HUD');
-        scene.game.events.emit('ss-scene', 'planet');
-        audio.music('moon');
         if (died) toast(scene, 'Back at the door. Your finds are safe!');
       },
     };
     scene.scene.sleep('HUD');
     scene.scene.sleep('Planet');
     scene.scene.launch('SecretRoom', data);
-    scene.game.events.emit('ss-scene', 'room');
-    audio.music(secret.requires?.ability === 'spaceblaster' ? 'neptune' : 'saturn');
   }
 }

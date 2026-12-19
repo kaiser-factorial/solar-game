@@ -499,9 +499,15 @@ export class PlanetScene extends Phaser.Scene {
 
     // Physics runs before controls on the first frame after a menu closes.
     const stopWalking = () => this.player.setVelocityX(0);
+    const onWake = () => {
+      this.game.events.emit('ss-scene', 'planet');
+      audio.music(this.planetId as TrackName);
+    };
+    this.events.on(Phaser.Scenes.Events.WAKE, onWake);
     this.events.on(Phaser.Scenes.Events.PAUSE, stopWalking);
     this.game.events.on('ss-eat', this.eat, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.WAKE, onWake);
       this.events.off(Phaser.Scenes.Events.PAUSE, stopWalking);
       this.game.events.off('ss-eat', this.eat, this);
       this.trip.end();
