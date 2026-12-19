@@ -1,4 +1,4 @@
-import { PLANETS } from '../content';
+import { FOOD_HEALS, PLANETS } from '../content';
 import type { ClaimResult, EatResult, ProgressView } from '../contracts/game';
 import { SECRET_REWARDS } from './profilesSecrets';
 import {
@@ -288,9 +288,13 @@ class GameState {
     });
   }
 
+  /** Only food respawns. Every unique collectible must go through its claim. */
   addItem(id: string, n = 1): void {
-    if (!Number.isSafeInteger(n) || n <= 0 || id === 'spaceblaster') return;
-    this.save.inventory[id] = (this.save.inventory[id] ?? 0) + n;
+    if (!this.profileId || typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(FOOD_HEALS, id)) return;
+    if (!Number.isSafeInteger(n) || n <= 0) return;
+    const next = (this.save.inventory[id] ?? 0) + n;
+    if (!Number.isSafeInteger(next)) return;
+    this.save.inventory[id] = next;
     this.touch();
   }
 

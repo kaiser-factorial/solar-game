@@ -88,8 +88,8 @@ function game(db = new Map()) {
   const profiles = load(resolve(root, 'src/systems/profiles'));
   state.loadLocal();
   const stored = () => JSON.parse(db.get(guestKey(state.profileId)));
-  const { PLANETS } = load(resolve(root, 'src/content'));
-  return { state, online, profiles, stored, fixture, db, sdk, storage, effects, PLANETS };
+  const { PLANETS, FOOD_HEALS } = load(resolve(root, 'src/content'));
+  return { state, online, profiles, stored, fixture, db, sdk, storage, effects, PLANETS, FOOD_HEALS };
 }
 
 test('v1 preserves exact bytes, backup, half-hearts, settings, blaster and unlocks', () => {
@@ -201,14 +201,13 @@ test('secrets require a registered entrance and the matching ability', () => {
 });
 
 test('targeted eating never spends a different food and snapshot cannot mutate state', () => {
-  const { state } = game(oldSlots());
-  const foods = { one: 1, two: 1 };
-  state.addItem('one');
-  state.addItem('two');
-  assert.equal(state.eatFood(foods, 'two').kind, 'healed');
-  assert.equal(state.eatFood(foods, 'two'), null);
-  assert.equal(state.save.inventory.one, 1);
-  assert.equal(state.eatFood(foods).kind, 'powerup');
+  const { state, FOOD_HEALS } = game(oldSlots());
+  state.addItem('star-berry');
+  state.addItem('honey-apple');
+  assert.equal(state.eatFood(FOOD_HEALS, 'honey-apple').kind, 'healed');
+  assert.equal(state.eatFood(FOOD_HEALS, 'honey-apple'), null);
+  assert.equal(state.save.inventory['star-berry'], 1);
+  assert.equal(state.eatFood(FOOD_HEALS).kind, 'powerup');
   const snapshot = state.snapshot();
   snapshot.hearts.max = 100;
   assert.equal(state.save.hearts.max, 4);
@@ -642,4 +641,38 @@ test('a stale tab never replaces newer progress with a weapon or an edit', () =>
   assert.equal(other.state.claimBlaster('jupiter'), 'granted');
   assert.deepEqual(stored().save.orbs, ['moon']);
   assert.equal(stored().save.inventory.spaceblaster, 1);
+});
+
+test('generic pickups accept only authored foods and leave legacy inventory and future saves intact', () => {
+  const { state, stored, db, PLANETS } = game(oldSlots());
+  const before = stored();
+  const worlds = Object.values(PLANETS);
+  for (const id of ['moon:reward:vault', 'moon:reward:crack', 'moon:treasure:001', 'spaceblaster',
+    'unknown-food', '__proto__', 'constructor', ...worlds.map(p => p.collectibles.treasure.id)]) {
+    state.addItem(id);
+  }
+  assert.deepEqual(state.snapshot(), before.save);
+  assert.deepEqual(stored(), before);
+  assert.equal(state.saveFailed, false);
+  for (const world of worlds) state.addItem(world.collectibles.food.id, 2);
+  const after = game(db).state;
+  for (const { collectibles } of worlds) assert.equal(after.save.inventory[collectibles.food.id], 2);
+  assert.equal(after.save.inventory['moon-silver'], 9);
+  assert.equal(after.claimTreasure('moon', 1), 'granted');
+  assert.equal(db.get(legacy), legacyBytes);
+});
+
+test('invalid food counts and overflow cannot mutate or poison the active profile', () => {
+  const { state, stored } = game();
+  state.startGuest('Scout');
+  state.addItem('star-berry', 1);
+  const before = stored();
+  for (const n of [0, -1, 0.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1, Number.MAX_SAFE_INTEGER]) {
+    state.addItem('star-berry', n);
+  }
+  assert.deepEqual(state.snapshot(), before.save);
+  assert.deepEqual(stored(), before);
+  assert.equal(state.saveFailed, false);
+  state.addItem('star-berry');
+  assert.equal(stored().save.inventory['star-berry'], 2);
 });
