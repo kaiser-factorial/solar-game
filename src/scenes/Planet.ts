@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../systems/balance';
 import { mulberry32 } from '../systems/rng';
-import { generateHeights, generateCave, maxJumpTiles } from '../systems/terrain';
+import { blocksReturnPath, generateHeights, generateCave, maxJumpTiles } from '../systems/terrain';
 import { state } from '../systems/save';
 import { PLANETS, ORB_COLORS, hexToInt, type PlanetDef } from '../content';
 import { ensurePlayerTexture } from '../systems/textures';
@@ -149,13 +149,17 @@ export class PlanetScene extends Phaser.Scene {
         if (rng() < BALANCE.platformChance) {
           const width = 2 + Math.floor(rng() * 3);
           const stepsAbove = 2 + Math.floor(rng() * Math.max(1, platformMaxSteps - 1));
-          let highestTop = H;
-          for (let c = i; c < i + width && c < cols; c++) highestTop = Math.min(highestTop, groundTop(c));
-          const platformY = highestTop - stepsAbove * TILE;
-          for (let c = i; c < i + width && c < cols; c++) {
-            const img = this.ground.create(c * TILE + TILE / 2, platformY, 'tile') as Phaser.Physics.Arcade.Image;
-            img.setDisplaySize(TILE, TILE).setTint(groundCol).refreshBody();
+          const { gravity, fps } = this.physics.world;
+          if (!blocksReturnPath(this.heights, i, width, stepsAbove, gravity.y, fps)) {
+            let highestTop = H;
+            for (let c = i; c < i + width && c < cols; c++) highestTop = Math.min(highestTop, groundTop(c));
+            const platformY = highestTop - stepsAbove * TILE;
+            for (let c = i; c < i + width && c < cols; c++) {
+              const img = this.ground.create(c * TILE + TILE / 2, platformY, 'tile') as Phaser.Physics.Arcade.Image;
+              img.setDisplaySize(TILE, TILE).setTint(groundCol).refreshBody();
+            }
           }
+          // Keep the gap draw even for omitted ledges. Pickups share this seed.
           i += width + BALANCE.platformMinGapCols + Math.floor(rng() * (BALANCE.platformMaxGapCols - BALANCE.platformMinGapCols));
         } else {
           i += 4;

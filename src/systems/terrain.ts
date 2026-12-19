@@ -17,6 +17,23 @@ export function maxJumpTiles(gravity: number): number {
 }
 
 /**
+ * A two-step floating tile leaves a 48 px tunnel. The scout fits (42 px),
+ * but cannot jump a 32 px step under it. Keep the path open where neither
+ * side can rely on jumping over the tile from level ground. Include both
+ * neighbors so the check catches a step immediately outside a flat tunnel.
+ */
+export function blocksReturnPath(heights: readonly number[], start: number, width: number,
+  stepsAbove: number, gravityY: number, fps: number): boolean {
+  if (stepsAbove !== 2) return false;
+  // Arcade applies gravity before each fixed step. The continuous parabola
+  // overestimates the jump on Jupiter (80.3 px instead of 75.2 at 60 Hz).
+  const ticks = Math.floor(BALANCE.jumpVelocity * fps / gravityY);
+  const rise = ticks / fps * (BALANCE.jumpVelocity - gravityY * (ticks + 1) / (2 * fps));
+  if (rise >= (stepsAbove + 0.5) * BALANCE.tile) return false;
+  return heights.slice(Math.max(0, start - 1), start + width + 1).some(h => h !== heights[start]);
+}
+
+/**
  * Seeded ground-height profile (one tile-height value per column). Replaces
  * the old "mild ±1 random bump" generator with real, sustained climb/descend
  * runs — a valley emerges naturally from a descend zone followed by a climb

@@ -9,11 +9,11 @@ const mod = await build({
     export { MOON_SECRETS, MOON_LABELS, MOON_ROOMS } from './src/rooms/moon';
     export { PLANETS } from './src/content';
     export { mulberry32 } from './src/systems/rng';
-    export { generateHeights, maxJumpTiles } from './src/systems/terrain';
+    export { blocksReturnPath, generateHeights, maxJumpTiles } from './src/systems/terrain';
     export { BALANCE } from './src/systems/balance';
   `},
 });
-const { MOON_SECRETS, MOON_LABELS, MOON_ROOMS, PLANETS, mulberry32, generateHeights, maxJumpTiles, BALANCE } =
+const { MOON_SECRETS, MOON_LABELS, MOON_ROOMS, PLANETS, mulberry32, blocksReturnPath, generateHeights, maxJumpTiles, BALANCE } =
   await import('data:text/javascript;base64,' + Buffer.from(mod.outputFiles[0].contents).toString('base64'));
 
 const { terrain, gravity, collectibles } = PLANETS.moon;
@@ -74,4 +74,35 @@ for (const gate of MOON_SECRETS) {
   const [rx, ry] = room.reward;
   assert.ok(room.platforms.some(([x, y, w]) => ry === y && rx > x && rx < x + w));
   console.log('PASS', gate.id, 'anchor', col, 'floor', BALANCE.worldHeight - heights[col] * tile, gate.rewardId);
+}
+
+// The return from the blaster used to stop below a flat ledge beside a step.
+// Recreate the seed through the weapon draw, even for omitted platforms.
+{
+  const { terrain: t, gravity: g, collectibles: c } = PLANETS.jupiter;
+  const random = mulberry32(t.seed);
+  const floor = generateHeights(random, t.width, t.verticality);
+  assert.deepEqual(floor.slice(43,48), [3,2,2,2,2]);
+  const skip = (profile, steps = 2, gravity = g) =>
+    blocksReturnPath(profile, 1, 3, steps, gravity * 2600, 60);
+  assert.equal(skip([3,2,2,2,2]), true);
+  assert.equal(skip([2,2,2,2,3]), true);
+  assert.equal(skip([2,2,2,2,2]), false);
+  assert.equal(skip([3,2,2,2,2], 3), false);
+  assert.equal(skip([3,2,2,2,2], 2, PLANETS.moon.gravity), false);
+  const removed = [];
+  for (let i = 10; i < t.width - 30; ) {
+    if (random() >= BALANCE.platformChance) { i += 4; continue; }
+    const width = 2 + Math.floor(random() * 3);
+    const cap = Math.max(2, Math.floor(maxJumpTiles(g) * 0.65));
+    const steps = 2 + Math.floor(random() * (cap - 1));
+    if (blocksReturnPath(floor, i, width, steps, g * 2600, 60)) removed.push(i);
+    i += width + BALANCE.platformMinGapCols + Math.floor(random() * (BALANCE.platformMaxGapCols - BALANCE.platformMinGapCols));
+  }
+  assert.deepEqual(removed, [44,95,123]);
+  const drops = Array.from({ length: c.treasure.count + c.food.count }, () =>
+    8 + Math.floor(random() * (t.width - 38)));
+  assert.equal(drops[1], 45);
+  assert.equal(8 + Math.floor(random() * Math.floor(t.width * 0.35)), 86);
+  console.log('PASS Jupiter return route guard, second pearl at 45 and Spaceblaster at 86');
 }
