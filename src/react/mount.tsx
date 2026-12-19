@@ -13,8 +13,8 @@ export function mountReactOverlay(game: Phaser.Game): void {
   const attach = () => {
     const container = game.domContainer;
     if (!container) return; // dom.createContainer wasn't enabled — nothing to mount into
-    // Registered before React exists, so it can never miss an early scene emit.
-    initSceneStore(game);
+    // Capture scene and creator events before the first React render.
+    const disposeStore = initSceneStore(game);
     let root = container.querySelector('#react-overlay-root') as HTMLDivElement | null;
     if (!root) {
       root = document.createElement('div');
@@ -22,7 +22,12 @@ export function mountReactOverlay(game: Phaser.Game): void {
       Object.assign(root.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
       container.appendChild(root);
     }
-    createRoot(root).render(<GameOverlay game={game} />);
+    const overlay = createRoot(root);
+    game.events.once(Phaser.Core.Events.DESTROY, () => {
+      overlay.unmount();
+      disposeStore();
+    });
+    overlay.render(<GameOverlay game={game} />);
   };
   game.events.once(Phaser.Core.Events.READY, attach);
 }

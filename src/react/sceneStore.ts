@@ -1,5 +1,11 @@
 import type Phaser from 'phaser';
+import type { Character } from '../systems/save';
 import type { SceneKey } from './GameOverlay';
+
+interface CreatorSnapshot {
+  ch: Readonly<Character>;
+  names: Readonly<Record<string, readonly string[]>>;
+}
 
 /**
  * Plain module-level store for the active scene. Read via useSyncExternalStore
@@ -18,12 +24,37 @@ import type { SceneKey } from './GameOverlay';
  */
 let current: SceneKey | null = 'boot';
 const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((listener) => listener());
 
-export function initSceneStore(game: Phaser.Game): void {
-  game.events.on('ss-scene', (key: SceneKey) => {
+// CharacterCreator emits its first snapshot in the same call as ss-scene.
+// An entry exists only during that game's creator visit, initially awaiting data.
+const creatorSnapshots = new WeakMap<Phaser.Game, CreatorSnapshot | null>();
+
+export function initSceneStore(game: Phaser.Game): () => void {
+  const onScene = (key: SceneKey) => {
     current = key;
-    listeners.forEach((l) => l());
-  });
+    if (key === 'creator') creatorSnapshots.set(game, null);
+    else creatorSnapshots.delete(game);
+    notify();
+  };
+  const onCreatorSync = (snapshot: CreatorSnapshot) => {
+    if (!creatorSnapshots.has(game)) return;
+    creatorSnapshots.set(game, snapshot);
+    notify();
+  };
+
+  game.events.on('ss-scene', onScene);
+  game.events.on('ss-creator-sync', onCreatorSync);
+  return () => {
+    game.events.off('ss-scene', onScene);
+    game.events.off('ss-creator-sync', onCreatorSync);
+    creatorSnapshots.delete(game);
+    current = 'boot';
+  };
+}
+
+export function getCreatorSnapshot(game: Phaser.Game): CreatorSnapshot | null {
+  return creatorSnapshots.get(game) ?? null;
 }
 
 export function getScene(): SceneKey | null {
