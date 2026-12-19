@@ -131,11 +131,16 @@ export class StarMapScene extends Phaser.Scene {
     this.input.keyboard!.on('keydown-M', () => {
       toast(this, audio.toggle() ? 'Sound ON' : 'Sound OFF');
     });
-    this.events.on(Phaser.Scenes.Events.WAKE, () => {
+    const onWake = () => {
       this.game.events.emit('ss-scene', 'starmap');
       this.drawStatusRow();
+    };
+    this.events.on(Phaser.Scenes.Events.WAKE, onWake);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.WAKE, onWake);
+      this.statusRow = undefined;
+      this.input.setDefaultCursor('default');
     });
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.setDefaultCursor('default'));
 
     audio.music('map');
   }
