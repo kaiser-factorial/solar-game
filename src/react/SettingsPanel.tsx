@@ -1,113 +1,124 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import type Phaser from 'phaser';
-import { Dialog, Radio, Switch, ThemeSwitcher, Icon, Button, Fieldset } from 'puxel';
+import { THEMES, useTheme } from 'puxel';
 import { state } from '../systems/save';
 import { audio } from '../systems/audio';
 import { signOutUser } from '../lib/supabase';
 import { isSettingsOpen, setSettingsOpen, subscribeSettings } from './settingsStore';
+import './SettingsPanel.css';
 
-const SCHEMES = [
-  { id: 'keyboard', label: 'Keyboard (arrows / WASD)', ready: true },
-  { id: 'mouse', label: 'Mouse', ready: false },
-  { id: 'face', label: 'FaceMesh 🎥 (head tilt + open mouth!)', ready: false },
-  { id: 'hand', label: 'HandMesh 🎥 (wave your hand!)', ready: false },
-] as const;
+const controls = [
+  ['Move', '← → / A D', 'Left/right'],
+  ['Jump', 'Space', 'Big ↑'],
+  ['Swing', 'X or J', 'Sword'],
+  ['Aim sword', '↑ ↓ / W S', 'Up/down'],
+  ['Use', 'E', 'Door'],
+  ['Eat', 'F', 'Apple'],
+  ['Blast', 'B', 'Blaster'],
+  ['Bag', 'I', 'Backpack'],
+  ['Journal', 'L', 'Book'],
+  ['Pause', 'Esc', 'Pause'],
+  ['Sound', 'M', 'Speaker'],
+];
 
-/** Sends every active scene back to SignIn — same navigation Settings used to do as a Phaser scene. */
-function goToSignIn(game: Phaser.Game): void {
-  game.scene.getScenes(true).forEach((s) => {
-    if (s.scene.key !== 'Boot') game.scene.stop(s.scene.key);
-  });
-  game.scene.start('SignIn');
+function PlayGuide() {
+  return <section className="scout-guide" aria-labelledby="guide-title">
+    <h3 id="guide-title">How to play</h3>
+    <p>On a phone or tablet, turn sideways. Hold an arrow with one finger and tap jump or swing with another.</p>
+    <table aria-labelledby="guide-title">
+      <thead><tr><th>Action</th><th>Keyboard</th><th>Touch</th></tr></thead>
+      <tbody>{controls.map(([action, keys, touch]) =>
+        <tr key={action}><th scope="row">{action}</th><td><kbd>{keys}</kbd></td><td>{touch}</td></tr>
+      )}</tbody>
+    </table>
+    <p>Press E or tap the door to enter a room or fly home at your rocket.</p>
+    <p>↑ and W also jump on a keyboard. Find the Spaceblaster on Jupiter to unlock Blast.</p>
+  </section>;
+}
+
+function ThemePicker() {
+  const { theme, setTheme } = useTheme();
+  const [temporary, setTemporary] = useState(false);
+  return <section aria-labelledby="theme-title">
+    <h3 id="theme-title">Theme</h3>
+    <div className="scout-themes" role="group" aria-labelledby="theme-title">
+      {THEMES.map(name =>
+        <button key={name} type="button" aria-pressed={theme === name}
+          onClick={() => {
+            // Puxel updates its context before writing the device preference.
+            try { setTheme(name); setTemporary(false); }
+            catch { setTemporary(true); }
+          }}>
+          <span className="scout-swatch" aria-hidden="true">
+            {[1, 2, 3, 4].map(n => <i key={n} style={{ background: `var(--px-theme-swatch-${name}-${n})` }} />)}
+          </span>
+          {name}
+        </button>
+      )}
+    </div>
+    {temporary && <p role="status">This look will last until you reload.</p>}
+  </section>;
+}
+
+function SettingsDialog({ game }: { game: Phaser.Game }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [, refresh] = useReducer(n => n + 1, 0);
+  const [switching, setSwitching] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = dialog.current!;
+    const unsubscribe = state.onChange(refresh);
+    el.showModal();
+    return () => {
+      unsubscribe();
+      el.close();
+    };
+  }, []);
+
+  async function switchPlayer() {
+    setSwitching(true);
+    if (state.authed) await signOutUser();
+    setSettingsOpen(false);
+    game.scene.getScenes(true).forEach(scene => {
+      if (scene.scene.key !== 'Boot') game.scene.stop(scene.scene.key);
+    });
+    game.scene.start('SignIn');
+  }
+
+  return createPortal(<div className="field-book">
+    <dialog className="scout-settings" aria-labelledby="settings-title" ref={dialog}
+      onKeyDown={event => event.stopPropagation()}
+      onCancel={event => {
+        event.preventDefault();
+        if (!switching) setSettingsOpen(false);
+      }}>
+      <header>
+        <h2 id="settings-title">Settings</h2>
+        <button type="button" disabled={switching} onClick={() => setSettingsOpen(false)}>Close</button>
+      </header>
+      <div className="fb-content scout-settings-content" tabIndex={0} role="region" aria-label="Settings and controls">
+        <div className="scout-preferences">
+          <section className="scout-player">
+            <h3>{state.playerName}</h3>
+            <p role="status">{state.status}</p>
+          </section>
+          <button type="button" className="scout-switch" disabled={switching} onClick={switchPlayer}>
+            {switching ? 'Switching…' : state.authed ? 'Sign out' : 'Switch player'}
+          </button>
+          <button type="button" role="switch" aria-label="Sound" aria-checked={audio.enabled}
+            className="scout-sound" disabled={switching} onClick={() => audio.toggle()}>
+            Sound <span>{audio.enabled ? 'On' : 'Off'}</span>
+          </button>
+          <ThemePicker />
+        </div>
+        <PlayGuide />
+      </div>
+    </dialog>
+  </div>, document.body);
 }
 
 export function SettingsPanel({ game }: { game: Phaser.Game }) {
   const open = useSyncExternalStore(subscribeSettings, isSettingsOpen);
-  const [soundOn, setSoundOn] = useState(audio.enabled);
-  const [authed, setAuthed] = useState(state.authed);
-  const [status, setStatus] = useState(state.status);
-
-  useEffect(() => {
-    // audio.toggle() can also be triggered by the M key mid-game — stay in sync.
-    const unsub = state.onChange(() => {
-      setSoundOn(audio.enabled);
-      setAuthed(state.authed);
-      setStatus(state.status);
-    });
-    return unsub;
-  }, []);
-
-  if (!open) return null;
-
-  return (
-    <Dialog open={open} onClose={() => setSettingsOpen(false)} title="Settings">
-      <Fieldset title="Controls" align="left">
-        {SCHEMES.map((s) => (
-          <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-            <Radio
-              name="control-scheme"
-              arcade
-              disabled={!s.ready}
-              checked={state.save.settings.controls === s.id}
-              onChange={() => {
-                if (!s.ready) return;
-                state.save.settings.controls = s.id;
-                state.touch();
-              }}
-              label={s.label}
-            />
-            {!s.ready && <span style={{ fontSize: 12, opacity: 0.6 }}>coming soon</span>}
-          </div>
-        ))}
-        <p style={{ fontSize: 12, opacity: 0.65, marginTop: 8 }}>
-          Camera controls run only on your computer — no video is ever recorded or sent anywhere.
-        </p>
-      </Fieldset>
-
-      <Fieldset title="Sound" align="left">
-        <Switch
-          label="Sound"
-          checked={soundOn}
-          onChange={() => setSoundOn(audio.toggle())}
-        />
-      </Fieldset>
-
-      <Fieldset title="Theme" align="left">
-        <ThemeSwitcher label="Pick a look:" />
-      </Fieldset>
-
-      <Fieldset title="Account" align="left">
-        <p style={{ fontSize: 14, marginBottom: 10 }}>
-          {state.playerName} · {status}
-        </p>
-        {authed ? (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              void signOutUser().then(() => {
-                setSettingsOpen(false);
-                goToSignIn(game);
-              });
-            }}
-          >
-            <Icon name="user" /> Sign out
-          </Button>
-        ) : (
-          <Button
-            variant="primary"
-            onClick={() => {
-              setSettingsOpen(false);
-              goToSignIn(game);
-            }}
-          >
-            <Icon name="user" /> Switch player
-          </Button>
-        )}
-      </Fieldset>
-
-      <Button variant="ghost" onClick={() => setSettingsOpen(false)} style={{ marginTop: 8 }}>
-        <Icon name="times" /> Close
-      </Button>
-    </Dialog>
-  );
+  return open ? <SettingsDialog game={game} /> : null;
 }
