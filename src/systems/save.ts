@@ -1,3 +1,12 @@
+import { PLANETS } from '../content';
+import type { ClaimResult, EatResult, ProgressView } from '../contracts/game';
+import { SECRET_REWARDS } from './profilesSecrets';
+import {
+  emptyProgress, guestProfiles, importGuest, isPlanet, loadGuest, newId,
+  readAccount, readCharacter, readGuest, readSave, scoutName, selectAccount, selectGuest, treasureId, writeProfile,
+  type Profile,
+} from './profiles';
+
 import { BALANCE } from './balance';
 
 export interface Character {
@@ -26,134 +35,253 @@ export interface SaveData {
   planets: Record<string, PlanetProgress>;
 }
 
-export function defaultSave(): SaveData {
+export interface WorldProgress {
+  bossDefeated?: boolean;
+  collectedIds: string[];
+  discoveredSecrets: string[];
+  openedEntrances: string[];
+  completedSecrets: string[];
+  legacyTreasureCredit: number;
+}
+
+export interface SaveV2 extends Omit<SaveData, 'version' | 'planets'> {
+  version: 2;
+  planets: Record<string, WorldProgress>;
+}
+
+export function defaultSave(): SaveV2 {
   return {
-    version: 1,
+    version: 2,
     settings: { controls: 'keyboard', sound: 'on' },
     hearts: { max: BALANCE.startHearts, current: BALANCE.startHearts },
-    orbs: [],
-    currentPlanet: '',
-    inventory: {},
-    planets: {},
+    orbs: [], currentPlanet: '', inventory: {}, planets: {},
+  };
+}
+
+function emptyGuest(name = 'Scout', profileId = ''): Profile {
+  return {
+    owner: { kind: 'guest', profileId }, revision: 0, dirty: false, playerName: name,
+    character: null, save: defaultSave(),
   };
 }
 
 type Handler = () => void;
-
-const LOCAL_KEY = 'solar-scouts-v1';
-
-/** Registered by lib/supabase.ts to avoid a circular import. */
-export let remoteSync: (() => void) | null = null;
-export function setRemoteSync(fn: () => void) {
-  remoteSync = fn;
-}
+const WRITE_ERROR = 'Could not save. Check other tabs and storage, then reload.';
 
 class GameState {
-  save: SaveData = defaultSave();
-  character: Character | null = null;
-  playerName = 'Scout';
-  authed = false;
+  private current = emptyGuest();
+  private handlers = new Set<Handler>();
+  private needsRetry = false;
+  private session = 0;
+  private ephemeral = false;
+  warning = '';
 
-  private handlers: Handler[] = [];
-  private syncTimer: ReturnType<typeof setTimeout> | null = null;
+  get temporary(): boolean { return this.ephemeral; }
+  get profileId(): string { return this.current.owner.profileId; }
+  get generation(): number { return this.session; }
+  get authed(): boolean { return this.current.owner.kind === 'account'; }
+  get authUserId(): string | null {
+    const owner = this.current.owner;
+    return owner.kind === 'account' ? owner.authUserId : null;
+  }
+  get save(): SaveV2 { return this.current.save; }
+  get character(): Character | null { return this.current.character; }
+  set character(value: Character | null) { this.current.character = value; }
+  get playerName(): string { return this.current.playerName; }
+  get status(): string {
+    if (this.ephemeral) return 'Temporary game • not saved';
+    if (this.needsRetry) return WRITE_ERROR;
+    if (!this.profileId) return 'No scout selected';
+    return this.authed ? 'Saved on this device • cloud sync paused' : 'Saved on this device';
+  }
+
+  snapshot(): ProgressView { return structuredClone(this.save); }
 
   onChange(fn: Handler): () => void {
-    this.handlers.push(fn);
-    return () => {
-      this.handlers = this.handlers.filter((h) => h !== fn);
+    this.handlers.add(fn);
+    return () => { this.handlers.delete(fn); };
+  }
+
+  private notify(): void { this.handlers.forEach(fn => fn()); }
+
+  private activate(profile: Profile, warning = '', temporary = false): void {
+    this.ephemeral = temporary;
+    this.session++;
+    this.current = profile;
+    this.warning = warning;
+    this.needsRetry = false;
+    this.notify();
+  }
+
+  loadLocal(): void {
+    try {
+      const { profile, warning } = loadGuest();
+      this.activate(profile ?? emptyGuest(), warning);
+    } catch {
+      this.activate(emptyGuest(), 'Could not open a save. Original data is untouched.');
+    }
+  }
+
+  guests(): Profile[] {
+    try { return guestProfiles(); } catch { return []; }
+  }
+
+  startGuest(name: string): void {
+    const profile = emptyGuest(scoutName(name), newId());
+    profile.revision = 1;
+    writeProfile(profile, null);
+    selectGuest(profile.owner.profileId);
+    this.activate(profile);
+  }
+
+  startTemporaryGuest(name: string): void {
+    this.activate(emptyGuest(scoutName(name), newId()), '', true);
+  }
+
+  switchGuest(id: string): void {
+    const profile = readGuest(id);
+    if (!profile) throw new Error('Scout not found.');
+    selectGuest(id);
+    this.activate(profile);
+  }
+
+  importGuest(raw: string): void {
+    this.activate(importGuest(raw));
+  }
+
+  // Starts only after verifying the authenticated user. Guest data never seeds this account.
+  loadAccount(id: string, playerName: string, remoteSave: unknown, character: unknown): void {
+    const local = readAccount(id);
+    if (local) {
+      selectAccount(id);
+      this.activate(local, 'Using this device’s copy. Cloud sync is paused.');
+      return;
+    }
+    const profile: Profile = {
+      owner: { kind: 'account', authUserId: id, profileId: newId() },
+      revision: 1, dirty: false, playerName: scoutName(playerName),
+      save: remoteSave === null ? defaultSave() : readSave(remoteSave, 1),
+      character: readCharacter(character, true),
     };
+    writeProfile(profile, null);
+    selectAccount(id);
+    this.activate(profile);
   }
 
-  /** Persist locally, notify UI, and debounce a cloud sync. */
-  touch() {
+  resetForSignOut(): void {
+    // Do not delete any guest or account slot. Invalidate delayed auth results immediately.
+    this.activate(emptyGuest());
+    try { selectGuest(null); } catch { this.warning = 'Could not update the device’s last scout.'; }
+  }
+
+  private persist(profile: Profile): boolean {
+    if (!this.profileId) return false;
+    const next = { ...profile, revision: this.current.revision + 1, dirty: this.authed };
     try {
-      localStorage.setItem(
-        LOCAL_KEY,
-        JSON.stringify({
-          save: this.save,
-          character: this.character,
-          playerName: this.playerName,
-        })
-      );
+      if (!this.ephemeral) writeProfile(next, this.current.revision);
     } catch {
-      /* storage full/blocked — game keeps playing in memory */
+      this.needsRetry = true;
+      this.notify();
+      return false;
     }
-    for (const h of [...this.handlers]) h();
-    if (this.authed && remoteSync) {
-      if (this.syncTimer) clearTimeout(this.syncTimer);
-      this.syncTimer = setTimeout(() => remoteSync && remoteSync(), 1200);
-    }
+    this.current = next;
+    this.needsRetry = false;
+    this.notify();
+    return true;
   }
 
-  /** Immediate cloud push (used on important beats + tab hide). */
-  flush() {
-    if (this.syncTimer) clearTimeout(this.syncTimer);
-    this.syncTimer = null;
-    if (this.authed && remoteSync) remoteSync();
+  touch(): boolean { return this.persist(this.current); }
+
+  // All writes are local and synchronous until a revision-checked server endpoint exists.
+  flush(): void {
+    if (this.needsRetry) this.touch();
   }
 
-  loadLocal() {
-    try {
-      const raw = localStorage.getItem(LOCAL_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (parsed.save?.version === 1) this.save = { ...defaultSave(), ...parsed.save };
-      if (parsed.character) this.character = parsed.character;
-      if (parsed.playerName) this.playerName = parsed.playerName;
-    } catch {
-      /* corrupt save — start fresh rather than crash */
-    }
+  planet(id: string): WorldProgress & { treasureFound?: number } {
+    if (!isPlanet(id)) throw new Error('Unknown planet.');
+    return this.save.planets[id] ??= emptyProgress();
   }
 
-  /** Adopt a save pulled from the cloud. */
-  adopt(save: SaveData, character: Character | null, playerName: string) {
-    this.save = { ...defaultSave(), ...save };
-    if (character) this.character = character;
-    this.playerName = playerName || this.playerName;
-    this.touch();
+  /** Stage every unique award together. Never display a new identity after a failed write. */
+  private award(id: string, update: (p: WorldProgress, save: SaveV2) => boolean): ClaimResult {
+    if (!this.profileId || !isPlanet(id)) return 'invalid';
+    const save = structuredClone(this.save);
+    const world = save.planets[id] ??= emptyProgress();
+    if (!update(world, save)) return 'already-owned';
+    return this.persist({ ...this.current, save }) ? 'granted' : 'storage-error';
   }
 
-  /**
-   * Sign-out must wipe local state too, not just the Supabase session —
-   * otherwise the previous account's save/character silently reloads on the
-   * very next hard refresh (loadLocal() has no way to know you signed out).
-   */
-  resetForSignOut() {
-    this.save = defaultSave();
-    this.character = null;
-    this.playerName = 'Scout';
-    this.authed = false;
-    try {
-      localStorage.removeItem(LOCAL_KEY);
-    } catch {
-      /* storage blocked — nothing to clear */
-    }
-    for (const h of [...this.handlers]) h();
+  treasureCount(id: string): number {
+    const world = this.save.planets[id];
+    if (!isPlanet(id) || !world) return 0;
+    const found = world.collectedIds.filter(key => key.startsWith(id + ':treasure:')).length;
+    return Math.min(PLANETS[id].collectibles.treasure.count, Math.max(found, world.legacyTreasureCredit));
   }
 
-  planet(id: string): PlanetProgress {
-    if (!this.save.planets[id]) this.save.planets[id] = {};
-    return this.save.planets[id];
+  claimTreasure(id: string, ordinal: number): ClaimResult {
+    if (!isPlanet(id)) return 'invalid';
+    const treasure = PLANETS[id].collectibles.treasure;
+    if (!Number.isInteger(ordinal) || ordinal < 1 || ordinal > treasure.count) return 'invalid';
+    const key = treasureId(id, ordinal);
+    return this.award(id, (world, save) => {
+      if (world.collectedIds.includes(key)) return false;
+      world.collectedIds.push(key);
+      save.inventory[treasure.id] = (save.inventory[treasure.id] ?? 0) + 1;
+      return true;
+    });
   }
 
-  addItem(id: string, n = 1) {
+  discoverSecret(id: string, secretId: string): ClaimResult {
+    if (SECRET_REWARDS[secretId]?.planetId !== id) return 'invalid';
+    return this.award(id, world => {
+      if (world.discoveredSecrets.includes(secretId)) return false;
+      world.discoveredSecrets.push(secretId);
+      return true;
+    });
+  }
+
+  openEntrance(id: string, secretId: string): ClaimResult {
+    const gate = SECRET_REWARDS[secretId];
+    if (gate?.planetId !== id || (gate.ability === 'spaceblaster' && !this.hasBlaster())) return 'invalid';
+    return this.award(id, world => {
+      if (world.openedEntrances.includes(secretId)) return false;
+      if (!world.discoveredSecrets.includes(secretId)) world.discoveredSecrets.push(secretId);
+      world.openedEntrances.push(secretId);
+      return true;
+    });
+  }
+
+  claimSecret(id: string, secretId: string): ClaimResult {
+    const gate = SECRET_REWARDS[secretId];
+    if (gate?.planetId !== id || !this.save.planets[id]?.openedEntrances.includes(secretId) ||
+        (gate.ability === 'spaceblaster' && !this.hasBlaster())) return 'invalid';
+    return this.award(id, (world, save) => {
+      if (world.completedSecrets.includes(secretId) || world.collectedIds.includes(gate.rewardId)) return false;
+      world.completedSecrets.push(secretId);
+      world.collectedIds.push(gate.rewardId);
+      save.inventory[gate.rewardId] = 1;
+      return true;
+    });
+  }
+
+  addOrb(id: string): ClaimResult {
+    return this.award(id, (world, save) => {
+      if (world.bossDefeated || save.orbs.includes(id)) return false;
+      save.orbs.push(id);
+      if (save.hearts.max < BALANCE.maxHeartsCap) save.hearts.max++;
+      save.hearts.current = save.hearts.max;
+      world.bossDefeated = true;
+      return true;
+    });
+  }
+
+  addItem(id: string, n = 1): void {
+    if (!Number.isSafeInteger(n) || n <= 0 || (id === 'spaceblaster' && this.hasBlaster())) return;
     this.save.inventory[id] = (this.save.inventory[id] ?? 0) + n;
     this.touch();
   }
 
-  /** The spaceblaster is a persistent inventory item — owned once found on Jupiter. */
-  hasBlaster(): boolean {
-    return (this.save.inventory['spaceblaster'] ?? 0) > 0;
-  }
-
-  addOrb(planetId: string) {
-    if (!this.save.orbs.includes(planetId)) this.save.orbs.push(planetId);
-    this.save.hearts.max = Math.min(this.save.hearts.max + 1, BALANCE.maxHeartsCap);
-    this.save.hearts.current = this.save.hearts.max;
-    this.planet(planetId).bossDefeated = true;
-    this.touch();
-    this.flush();
-  }
+  hasBlaster(): boolean { return (this.save.inventory.spaceblaster ?? 0) > 0; }
 
   damage(amount: number): boolean {
     this.save.hearts.current = Math.max(0, this.save.hearts.current - amount);
@@ -161,26 +289,20 @@ class GameState {
     return this.save.hearts.current <= 0;
   }
 
-  healFull() {
+  healFull(): void {
     this.save.hearts.current = this.save.hearts.max;
     this.touch();
   }
 
-  /**
-   * Eat one unit of any food in the bag. At full health there's nothing to
-   * heal, so it grants a temporary powerup instead — food is never wasted.
-   */
-  eatFood(foods: Record<string, number>): { kind: 'healed' | 'powerup'; id: string } | null {
+  eatFood(foods: Record<string, number>, itemId?: string): EatResult {
     for (const [id, heals] of Object.entries(foods)) {
-      if ((this.save.inventory[id] ?? 0) <= 0) continue;
-      this.save.inventory[id] -= 1;
-      if (this.save.hearts.current < this.save.hearts.max) {
-        this.save.hearts.current = Math.min(this.save.hearts.max, this.save.hearts.current + heals);
-        this.touch();
-        return { kind: 'healed', id };
-      }
+      if ((itemId !== undefined && itemId !== id) || (this.save.inventory[id] ?? 0) <= 0) continue;
+      this.save.inventory[id]--;
+      const { hearts } = this.save;
+      const kind = hearts.current < hearts.max ? 'healed' : 'powerup';
+      hearts.current = Math.min(hearts.max, hearts.current + heals);
       this.touch();
-      return { kind: 'powerup', id };
+      return { kind, id };
     }
     return null;
   }
@@ -188,7 +310,6 @@ class GameState {
 
 export const state = new GameState();
 
-// Push the latest progress when the tab is hidden or closed.
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') state.flush();
