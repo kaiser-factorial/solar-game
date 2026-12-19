@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config';
 import { state } from '../systems/save';
-import { readAccount, selectedAccount, selectGuest } from '../systems/profiles';
+import { activeSelection, readAccount, selectedAccount, selectGuest } from '../systems/profiles';
 
 export const supabase =
   SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
@@ -22,9 +22,13 @@ const passFor = (pin: string) => `pin:${pin}:scouts`;
 let authOperation = 0;
 const readFailure = 'Could not open your online save. Try again or choose a local scout.';
 
-async function loadAccount(operation: number, generation: number, id: string, name: string): Promise<boolean> {
+async function loadAccount(
+  operation: number, generation: number, selection: string | null, id: string, name: string
+): Promise<boolean> {
   if (!supabase) return false;
-  const current = () => operation === authOperation && generation === state.generation;
+  // A sign-out or guest switch in a second tab invalidates this pending read.
+  const current = () => operation === authOperation && generation === state.generation &&
+    selection === activeSelection();
   const verified = async () => {
     const result = await supabase!.auth.getUser();
     return current() && !result.error && result.data.user?.id === id;
@@ -33,6 +37,7 @@ async function loadAccount(operation: number, generation: number, id: string, na
 
   // Never replace a local v2 copy with a potentially older remote v1 snapshot.
   if (readAccount(id)) {
+    if (!current()) return false;
     state.loadAccount(id, name, null, null);
     return true;
   }
@@ -40,7 +45,7 @@ async function loadAccount(operation: number, generation: number, id: string, na
     supabase.from('scouts_profiles').select('id, player_name, character').eq('id', id).maybeSingle(),
     supabase.from('scouts_saves').select('id, data').eq('id', id).maybeSingle(),
   ]);
-  if (!current() || profile.error || save.error || !(await verified())) return false;
+  if (!current() || profile.error || save.error || !(await verified()) || !current()) return false;
   if (profile.data === null && save.data === null) {
     // A verified empty account starts fresh. Never attach the previous guest.
     state.loadAccount(id, name, null, null);
@@ -59,10 +64,11 @@ export async function signInWithNamePin(name: string, pin: string): Promise<{ ok
     // A failed read after a successful SDK sign-in cannot authorize restoration.
     // Only loadAccount records the verified account after opening its own slot.
     if (selectedAccount()) selectGuest(null);
+    const selection = activeSelection();
     // Login failures must never trigger registration.
     const result = await supabase.auth.signInWithPassword({ email: emailFor(name), password: passFor(pin) });
     if (result.error || !result.data.user) return { ok: false, error: 'Check your name and PIN, then try again.' };
-    if (await loadAccount(operation, generation, result.data.user.id, name)) return { ok: true };
+    if (await loadAccount(operation, generation, selection, result.data.user.id, name)) return { ok: true };
   } catch {
     // Invalid, unsupported and unavailable saves remain isolated.
   }
@@ -79,7 +85,7 @@ export async function restoreSession(): Promise<void> {
     const result = await supabase.auth.getSession();
     if (!result.error && !result.data.session) return;
     const id = result.data.session?.user?.id;
-    if (id === selected && !result.error && await loadAccount(operation, generation, id, 'Scout')) return;
+    if (id === selected && !result.error && await loadAccount(operation, generation, 'account:' + selected, id, 'Scout')) return;
   } catch {
     // Boot still offers the local profile list when offline.
   }

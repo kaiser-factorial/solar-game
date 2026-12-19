@@ -495,3 +495,50 @@ test('re-exporting an imported guest cannot bypass duplicate detection', () => {
   assert.throws(() => a.state.importGuest(b.profiles.exportGuest(b.state.profileId)));
   assert.equal(a.state.guests().length, 1);
 });
+
+test('cross-tab sign-out and guest switch invalidate a pending account restore', async () => {
+  const a = game();
+  assert.equal((await login(a)).ok, true);
+  const b = game(a.db);
+  let release;
+  b.sdk.auth.getSession = () => new Promise(resolve => { release = resolve; });
+  const pending = b.online.restoreSession();
+  a.sdk.auth.signOut = async () => ({ error: { message: 'offline' } });
+  await a.online.signOutUser();
+  a.state.startGuest('Guest');
+  release({data:{session:{user:{id:'account-A'}}}});
+  await pending;
+  assert.equal(b.state.authUserId, null);
+  assert.equal(a.db.get(active), a.state.profileId);
+  assert.deepEqual(b.effects, []);
+});
+
+test('parallel same-slot writers see separate tickets and expired tickets recover', () => {
+  const a = game(oldSlots()), b = game(a.db);
+  const put = a.storage.setItem;
+  const key = guestKey(a.state.profileId);
+  const marker = prefix + 'writing:' + key + ':expired';
+  a.db.set(marker, String(Date.now() - 100));
+  let bResult;
+  a.storage.setItem = (destination, bytes) => {
+    if (destination === key) bResult = b.state.claimTreasure('moon', 2);
+    put(destination, bytes);
+  };
+  assert.equal(a.state.claimTreasure('moon', 1), 'granted');
+  assert.equal(bResult, 'storage-error');
+  assert.deepEqual(a.stored().save.planets.moon.collectedIds, ['moon:treasure:001']);
+  assert.equal(a.db.has(marker), false);
+});
+
+test('import rejects orphaned reward inventory and impossible opened vaults', () => {
+  const { stored, profiles } = game(oldSlots());
+  const raw = stored();
+  raw.save.inventory['moon:reward:vault'] = 1;
+  assert.throws(() => profiles.previewGuest(JSON.stringify(raw)));
+  const moon = raw.save.planets.moon;
+  moon.completedSecrets = moon.openedEntrances = moon.discoveredSecrets = ['moon:vault'];
+  moon.collectedIds = ['moon:reward:vault'];
+  assert.doesNotThrow(() => profiles.previewGuest(JSON.stringify(raw)));
+  delete raw.save.inventory.spaceblaster;
+  assert.throws(() => profiles.previewGuest(JSON.stringify(raw)));
+});

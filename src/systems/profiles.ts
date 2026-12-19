@@ -118,6 +118,13 @@ export function readSave(raw: unknown, version: 1 | 2): SaveV2 {
     save.planets[id] = world;
     for (const secret of world.completedSecrets) check(save.inventory[SECRET_REWARDS[secret].rewardId] === 1);
   }
+  for (const [secret, gate] of Object.entries(SECRET_REWARDS)) {
+    const world = save.planets[gate.planetId];
+    if (world?.openedEntrances.includes(secret) && gate.ability === 'spaceblaster') {
+      check(save.inventory.spaceblaster > 0);
+    }
+    if (gate.rewardId in save.inventory) check(world?.completedSecrets.includes(secret));
+  }
   return save;
 }
 
@@ -174,24 +181,33 @@ export function writeProfile(profile: Profile, expectedRevision: number | null):
   const key = profileKey(profile.owner);
   const raw = JSON.stringify(profile);
   parseProfile(raw);
-  const marker = PREFIX + 'writing:' + key;
-  const pending = readBytes(marker);
+  // Separate tickets cannot replace one another if two tabs both saw an
+  // empty slot. A conflicting tab retries later. Only remove our own ticket
+  // or an expired ticket, including after a browser crash.
+  const namespace = PREFIX + 'writing:' + key + ':';
+  const marker = namespace + newId();
+  const expires = Date.now() + 5000;
   const busy = 'Save changed in another tab. Reload before continuing.';
-  if (pending && Number(pending.split(':')[0]) > Date.now()) throw new Error(busy);
-  const ticket = (Date.now() + 5000) + ':' + newId();
   try {
-    writeVerified(marker, ticket);
+    writeVerified(marker, String(expires));
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const other = localStorage.key(i);
+      if (!other?.startsWith(namespace) || other === marker) continue;
+      if (Number(readBytes(other)) > Date.now()) throw new Error(busy);
+      localStorage.removeItem(other);
+    }
     const previous = readProfile(key);
     if ((previous?.revision ?? null) !== expectedRevision ||
-        (previous && previous.owner.profileId !== profile.owner.profileId) || readBytes(marker) !== ticket) {
-      throw new Error(busy);
-    }
+        (previous && previous.owner.profileId !== profile.owner.profileId) ||
+        readBytes(marker) !== String(expires) || Date.now() >= expires) throw new Error(busy);
     writeVerified(key, raw);
   } finally {
-    try {
-      if (readBytes(marker) === ticket) localStorage.removeItem(marker);
-    } catch { /* An interrupted advisory marker expires on its own. */ }
+    try { localStorage.removeItem(marker); } catch { /* An interrupted ticket expires on its own. */ }
   }
+}
+
+export function activeSelection(): string | null {
+  return localStorage.getItem(ACTIVE);
 }
 
 export function selectGuest(id: string | null): void {
@@ -204,11 +220,11 @@ export function selectGuest(id: string | null): void {
 }
 
 export function selectAccount(id: string): void {
-  writeVerified(ACTIVE, 'account:' + id);
+  if (selectedAccount() !== id) writeVerified(ACTIVE, 'account:' + id);
 }
 
 export function selectedAccount(): string | null {
-  const selection = localStorage.getItem(ACTIVE);
+  const selection = activeSelection();
   return selection?.startsWith('account:') ? selection.slice(8) : null;
 }
 
@@ -239,7 +255,7 @@ export function newId(): string {
 
 /** A v1 local slot has no trustworthy account owner. Keep it as a separate local recovery. */
 export function loadGuest(): { profile: Profile | null; warning?: string } {
-  const active = localStorage.getItem(ACTIVE);
+  const active = activeSelection();
   if (active === '' || active?.startsWith('account:')) return { profile: null };
   if (active) {
     const profile = readGuest(active);
