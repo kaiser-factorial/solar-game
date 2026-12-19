@@ -1,13 +1,13 @@
 // Use a clean child environment and synthetic values only. No listening port.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 if (process.argv[2] !== '--fixture') {
-  const root = mkdtempSync(join(tmpdir(), 'moon-config-'));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'moon-config-')));
   try {
     execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--fixture', root], {
       env: { HOME: root, TMPDIR: root, TEMP: root, TMP: root },
