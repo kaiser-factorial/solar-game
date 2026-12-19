@@ -184,7 +184,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const specials = this.def.specials ?? [];
     if (specials.length > 0 && this.mode === 'walk' && time > this.nextSpecialAt) {
       this.nextSpecialAt = time + BALANCE.bossRockCooldownMs / phaseMult;
-      this.fireSpecial(specials[this.specialIdx % specials.length], player);
+      this.fireSpecial(specials[this.specialIdx % specials.length], player, time);
       this.specialIdx += 1;
     }
 
@@ -200,7 +200,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  private fireSpecial(type: BossSpecialType, player: Player): void {
+  private fireSpecial(type: BossSpecialType, player: Player, time: number): void {
     switch (type) {
       case 'rockThrow':
         this.scene.events.emit('boss-special', { type: 'rockThrow', x: this.x, y: this.y - 20 });
@@ -216,7 +216,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
         break;
       case 'groundPound':
         this.mode = 'pound-up';
-        this.modeUntil = this.scene.time.now + 260;
+        this.modeUntil = time + 260;
         (this.body as Phaser.Physics.Arcade.Body).setVelocityY(-420);
         break;
       case 'summonMinions':

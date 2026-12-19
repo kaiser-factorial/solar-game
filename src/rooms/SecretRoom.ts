@@ -49,9 +49,12 @@ export class SecretRoomScene extends Phaser.Scene {
     this.layout = layout;
     this.scout = visit.makePlayer(this);
     this.scout.input.reset('scene');
+    const stopWalking = () => this.player.setVelocityX(0);
+    this.events.on(Phaser.Scenes.Events.PAUSE, stopWalking);
     this.game.events.on('ss-eat', this.eat, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.leaving = true;
+      this.events.off(Phaser.Scenes.Events.PAUSE, stopWalking);
       this.game.events.off('ss-eat', this.eat, this);
       this.scout?.input.destroy();
       // The callback captures the parent planet. Release it across profile switches.
@@ -69,7 +72,7 @@ export class SecretRoomScene extends Phaser.Scene {
     paintRoom(this, secret.id, layout);
     const y = layout.floor * TILE;
     const texture = ensurePlayerTexture(this, this.scout.character);
-    this.player = new Player(this, layout.spawn * TILE, y - 28, texture);
+    this.player = new Player(this, layout.spawn * TILE, y - 28, texture, this.scout.progress);
 
     // Invisible bodies line up with the painted tile tops. Pass through the
     // underside of ledges so a short jump can never trap the player below.

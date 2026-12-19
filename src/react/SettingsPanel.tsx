@@ -25,12 +25,14 @@ export function SettingsPanel({ game }: { game: Phaser.Game }) {
   const open = useSyncExternalStore(subscribeSettings, isSettingsOpen);
   const [soundOn, setSoundOn] = useState(audio.enabled);
   const [authed, setAuthed] = useState(state.authed);
+  const [status, setStatus] = useState(state.status);
 
   useEffect(() => {
     // audio.toggle() can also be triggered by the M key mid-game — stay in sync.
     const unsub = state.onChange(() => {
       setSoundOn(audio.enabled);
       setAuthed(state.authed);
+      setStatus(state.status);
     });
     return unsub;
   }, []);
@@ -76,9 +78,7 @@ export function SettingsPanel({ game }: { game: Phaser.Game }) {
 
       <Fieldset title="Account" align="left">
         <p style={{ fontSize: 14, marginBottom: 10 }}>
-          {authed
-            ? `Playing as ${state.playerName} — progress saved online ✓`
-            : 'Playing as guest — progress saved on this computer'}
+          {state.playerName} · {status}
         </p>
         {authed ? (
           <Button
@@ -100,7 +100,7 @@ export function SettingsPanel({ game }: { game: Phaser.Game }) {
               goToSignIn(game);
             }}
           >
-            <Icon name="user" /> Sign in / make account
+            <Icon name="user" /> Switch player
           </Button>
         )}
       </Fieldset>

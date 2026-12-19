@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { state } from '../systems/save';
 import { ORB_COLORS } from '../content';
-import { txt, makeButton, sprinkleStars, toast } from '../systems/ui';
+import { txt, sprinkleStars, toast } from '../systems/ui';
 import { audio } from '../systems/audio';
-import { setSettingsOpen, isSettingsOpen } from '../react/settingsStore';
+import { canLand, PLAYABLE, UNLOCK_PREREQ } from '../systems/travel';
+import { isSettingsOpen } from '../react/settingsStore';
 
 interface BodySpec {
   id: string;
@@ -28,25 +29,6 @@ const BODIES: BodySpec[] = [
   { id: 'neptune', name: 'Neptune', r: 322, size: 9, color: 0x4666ff, playable: true },
   { id: 'pluto', name: 'Pluto', r: 358, size: 4, color: 0xbfe8ff, playable: true },
 ];
-
-// The unlock graph: each world opens once its prerequisite's boss falls. The map
-// BRANCHES at Earth — go inward underground (Venus → Mercury) or outward along
-// the main spine (Mars → Jupiter → … → Pluto). Moon is the fixed start (no
-// prerequisite) and orbits Earth's node visually rather than sitting in BODIES.
-const UNLOCK_PREREQ: Record<string, string> = {
-  earth: 'moon',
-  venus: 'earth',
-  mercury: 'venus',
-  mars: 'earth',
-  jupiter: 'mars',
-  saturn: 'jupiter',
-  uranus: 'saturn',
-  neptune: 'uranus',
-  pluto: 'neptune',
-};
-// Everything with a glow ring / badge on the map: the start plus every world in
-// the graph.
-const PLAYABLE = ['moon', ...Object.keys(UNLOCK_PREREQ)];
 
 const CX = 480;
 const CY = 300;
@@ -118,13 +100,12 @@ export class StarMapScene extends Phaser.Scene {
       this,
       16,
       44,
-      `Scout ${state.playerName} ${state.authed ? '• saved online ✓' : '• guest (this computer)'}`,
+      `Scout ${state.playerName} • ${state.status}`,
       14,
       '#9fb0d8'
     ).setOrigin(0, 0.5);
     this.drawStatusRow();
-    makeButton(this, 924, 28, '⚙', () => setSettingsOpen(true));
-    txt(this, 480, 520, 'Click a glowing world to land!', 16, '#9fb0d8');
+    this.game.events.on('ss-travel', this.travel, this);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.handleClick(p));
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.handleHover(p));
@@ -137,6 +118,7 @@ export class StarMapScene extends Phaser.Scene {
     };
     this.events.on(Phaser.Scenes.Events.WAKE, onWake);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off('ss-travel', this.travel, this);
       this.events.off(Phaser.Scenes.Events.WAKE, onWake);
       this.statusRow = undefined;
       this.input.setDefaultCursor('default');
@@ -158,10 +140,7 @@ export class StarMapScene extends Phaser.Scene {
   }
 
   private landable(id: string): boolean {
-    if (id === 'moon') return true; // the fixed starting world
-    const prereq = UNLOCK_PREREQ[id];
-    if (!prereq) return false; // not part of the progression graph
-    return !!state.save.planets[prereq]?.bossDefeated;
+    return canLand(id);
   }
 
   private nodeFor(id: string): Phaser.GameObjects.Container | undefined {
@@ -222,6 +201,11 @@ export class StarMapScene extends Phaser.Scene {
     if (isSettingsOpen()) return;
     const hit = this.hitTest(p.x, p.y);
     if (!hit) return;
+    this.travel(hit);
+  }
+
+  private travel(hit: string): void {
+    if (isSettingsOpen() || !this.scene.isActive()) return;
     if (this.landable(hit)) {
       audio.sfx('click');
       state.save.currentPlanet = hit;

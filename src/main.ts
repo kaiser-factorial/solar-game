@@ -4,6 +4,7 @@ import { SignInScene } from './scenes/SignIn';
 import { CharacterCreatorScene } from './scenes/CharacterCreator';
 import { StarMapScene } from './scenes/StarMap';
 import { PlanetScene } from './scenes/Planet';
+import { SecretRoomScene } from './rooms/SecretRoom';
 import { HUDScene } from './scenes/HUD';
 import { mountReactOverlay } from './react/mount';
 
@@ -24,6 +25,7 @@ const game = new Phaser.Game({
     StarMapScene,
     PlanetScene,
     HUDScene,
+    SecretRoomScene,
   ],
 });
 

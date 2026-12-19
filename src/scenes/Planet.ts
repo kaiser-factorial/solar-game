@@ -3,10 +3,14 @@ import { BALANCE } from '../systems/balance';
 import { mulberry32 } from '../systems/rng';
 import { generateHeights, generateCave, maxJumpTiles } from '../systems/terrain';
 import { state } from '../systems/save';
-import { PLANETS, ORB_COLORS, FOOD_HEALS, hexToInt, type PlanetDef } from '../content';
+import { PLANETS, ORB_COLORS, hexToInt, type PlanetDef } from '../content';
 import { ensurePlayerTexture } from '../systems/textures';
-import { createControls } from '../input/manager';
-import type { ControlScheme, InputIntent } from '../input/types';
+import { createInputSource } from '../input/manager';
+import type { InputSource, PlayerContext, UICommand } from '../contracts/game';
+import { treasureId } from '../systems/profiles';
+import { Expedition } from '../systems/expedition';
+import { Portals } from '../systems/portals';
+import type { InputIntent } from '../input/types';
 import { Player } from '../entities/Player';
 import { Monster } from '../entities/Monster';
 import { Boss } from '../entities/Boss';
@@ -43,7 +47,11 @@ export class PlanetScene extends Phaser.Scene {
   private nextBlasterAt = 0;
   private player!: Player;
   private boss: Boss | null = null;
-  private controls!: ControlScheme;
+  private controls!: InputSource;
+  private trip!: Expedition;
+  private scout!: PlayerContext;
+  private portals!: Portals;
+  private elapsed = 0;
   private rocketX = 0;
   private rocketSprite!: Phaser.GameObjects.Image;
   private spawnPoint = { x: 0, y: 0 };
@@ -70,6 +78,7 @@ export class PlanetScene extends Phaser.Scene {
     this.boss = null;
     this.arenaWall = undefined;
     this.activeBanner = undefined;
+    this.elapsed = 0;
     this.nextBlasterAt = 0;
     this.pickupsSinceFlush = 0;
   }
@@ -83,7 +92,7 @@ export class PlanetScene extends Phaser.Scene {
     // Don't re-play the "all collected!" celebration if this planet was already
     // cleared on a previous visit.
     this.treasureComplete =
-      (state.planet(this.planetId).treasureFound ?? 0) >= def.collectibles.treasure.count;
+      state.treasureCount(this.planetId) >= def.collectibles.treasure.count;
     const groundCol = hexToInt(def.palette.ground);
     const cols = def.terrain.width;
     const W = cols * TILE;
@@ -160,16 +169,16 @@ export class PlanetScene extends Phaser.Scene {
     this.spawnPoint = { x: this.rocketX + 40, y: groundTop(3) - 60 };
 
     // --- player + controls ---
-    const texKey = ensurePlayerTexture(
-      this,
-      state.character ?? { skin: 0, hair: 1, suit: 2, visor: 0, accessory: 0, pattern: 0 }
-    );
-    this.player = new Player(this, this.spawnPoint.x, this.spawnPoint.y, texKey);
-    this.controls = createControls(this);
+    this.trip = new Expedition(this.planetId);
+    this.controls = createInputSource(this);
+    this.scout = this.trip.participant(this.trip.planet, this.controls);
+    const texKey = ensurePlayerTexture(this, this.scout.character);
+    this.player = new Player(this, this.spawnPoint.x, this.spawnPoint.y, texKey, this.scout.progress);
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
 
     // --- collectibles (seeded placement) ---
     const pickups = this.physics.add.staticGroup();
+    const claimed = new Set(state.planet(this.planetId).collectedIds);
     const scatter = (
       texture: string,
       tint: number | null,
@@ -179,9 +188,12 @@ export class PlanetScene extends Phaser.Scene {
     ) => {
       for (let n = 0; n < count; n++) {
         const col = 8 + Math.floor(rng() * (cols - 38));
+        // Always take the original RNG draw before filtering by stable ordinal.
+        const claimId = kind === 'treasure' ? treasureId(this.planetId, n + 1) : undefined;
+        if (claimId && claimed.has(claimId)) continue;
         const item = pickups.create(col * TILE + TILE / 2, groundTop(col) - 42, texture) as Phaser.Physics.Arcade.Image;
         if (tint !== null) item.setTint(tint);
-        item.setData({ itemId, kind });
+        item.setData({ itemId, kind, claimId });
         this.tweens.add({
           targets: item,
           y: item.y - 6,
@@ -239,7 +251,7 @@ export class PlanetScene extends Phaser.Scene {
 
     // --- boss (skipped if already beaten) ---
     this.arenaX = (cols - 24) * TILE;
-    if (!state.save.planets[this.planetId]?.bossDefeated) {
+    if (!state.save.planets[this.planetId]?.bossDefeated && !state.save.orbs.includes(this.planetId)) {
       this.boss = new Boss(this, (cols - 8) * TILE, groundTop(cols - 8) - 70, def.boss, accent);
       this.boss.setCollideWorldBounds(true);
       // Confine to the flat arena — it never jumps, so if it wandered into
@@ -393,7 +405,18 @@ export class PlanetScene extends Phaser.Scene {
 
     this.physics.add.overlap(this.player, pickups, (_p, item) => {
       const it = item as Phaser.Physics.Arcade.Image;
-      this.collect(it.getData('itemId') as string, it.getData('kind') as string, it.x, it.y);
+      if (!it.active || !this.trip.active(this.trip.planet)) return;
+      const id = it.getData('claimId') as string | undefined;
+      if (id) {
+        const result = this.scout.progress.claim(this.trip.planet, id);
+        if (result === 'storage-error') {
+          it.disableBody(true, false);
+          toast(this, 'No save space. Make room, then revisit this spot.');
+          return;
+        }
+        if (result !== 'granted') { it.destroy(); return; }
+      }
+      this.collect(it.getData('itemId'), it.getData('kind'), it.x, it.y);
       it.destroy();
     });
     // Slash-vs-enemy overlaps are registered before the player-vs-enemy touch
@@ -437,6 +460,9 @@ export class PlanetScene extends Phaser.Scene {
         bolt.destroy();
       });
     }
+    // Check gate sensors before terrain consumes a bolt.
+    this.portals = new Portals(this, this.trip, this.scout, this.player,
+      commands => this.handleUI(commands), () => this.elapsed, groundTop, this.slashes, this.bolts);
     // Bolts die on terrain (simplest + reads well): a quick spark, then gone.
     this.physics.add.collider(this.bolts, this.ground, (bo) => {
       const bolt = this.arcadeObject<Phaser.Physics.Arcade.Image>(bo);
@@ -471,30 +497,20 @@ export class PlanetScene extends Phaser.Scene {
       });
     }
 
-    // --- extra keys (UI-level, not gameplay movement) ---
-    this.input.keyboard!.on('keydown-F', () => {
-      const result = state.eatFood(FOOD_HEALS);
-      if (result?.kind === 'healed') {
-        audio.sfx('eat');
-        this.floaty(this.player.x, this.player.y - 40, '+1 ♥ yum!', '#8aff9e');
-      } else if (result?.kind === 'powerup') {
-        this.grantPowerup();
-      } else {
-        audio.sfx('denied');
-        toast(this, 'No food in your bag yet!');
-      }
-    });
-    this.input.keyboard!.on('keydown-B', () => {
-      this.fireBlaster();
-    });
-    this.input.keyboard!.on('keydown-M', () => {
-      toast(this, audio.toggle() ? 'Sound ON' : 'Sound OFF');
-    });
-    // Eating from the HUD bag panel (a different scene) at full health
-    // routes here the same way, so the buff always lands on the real player.
-    this.game.events.on('ss-activate-power', this.grantPowerup, this);
+    // Physics runs before controls on the first frame after a menu closes.
+    const stopWalking = () => this.player.setVelocityX(0);
+    const onWake = () => {
+      this.game.events.emit('ss-scene', 'planet');
+      audio.music(this.planetId as TrackName);
+    };
+    this.events.on(Phaser.Scenes.Events.WAKE, onWake);
+    this.events.on(Phaser.Scenes.Events.PAUSE, stopWalking);
+    this.game.events.on('ss-eat', this.eat, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.game.events.off('ss-activate-power', this.grantPowerup, this);
+      this.events.off(Phaser.Scenes.Events.WAKE, onWake);
+      this.events.off(Phaser.Scenes.Events.PAUSE, stopWalking);
+      this.game.events.off('ss-eat', this.eat, this);
+      this.trip.end();
       this.controls.destroy();
     });
 
@@ -515,7 +531,7 @@ export class PlanetScene extends Phaser.Scene {
   }
 
   private collect(itemId: string, kind: string, x: number, y: number): void {
-    state.addItem(itemId);
+    if (kind !== 'treasure') state.addItem(itemId);
     audio.sfx('pickup');
     if (kind === 'weapon') {
       // A findable weapon — big celebratory moment + how-to-fire toast.
@@ -526,10 +542,8 @@ export class PlanetScene extends Phaser.Scene {
       return;
     }
     if (kind === 'treasure') {
-      const p = state.planet(this.planetId);
       const goal = this.def.collectibles.treasure.count;
-      p.treasureFound = (p.treasureFound ?? 0) + 1;
-      const found = Math.min(p.treasureFound, goal);
+      const found = state.treasureCount(this.planetId);
       // Show progress toward the level's goal on every pickup, then a big
       // "you got them all!" moment when the set is complete.
       this.floaty(x, y - 10, `${found}/${goal}`, '#ffe08a');
@@ -548,9 +562,34 @@ export class PlanetScene extends Phaser.Scene {
     }
   }
 
+  private handleUI(commands: readonly UICommand[]): boolean {
+    for (const command of commands) {
+      if (command === 'toggleSound') audio.toggle();
+      else {
+        this.game.events.emit('ss-panel', command);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private eat(id?: string): void {
+    if (!this.trip.active(this.trip.planet)) return;
+    const result = this.scout.progress.eat(id);
+    if (result?.kind === 'healed') {
+      audio.sfx('eat');
+      this.floaty(this.player.x, this.player.y - 40, '+1 ♥ yum!', '#8aff9e');
+    } else if (result?.kind === 'powerup') {
+      this.grantPowerup();
+    } else {
+      audio.sfx('denied');
+      toast(this, 'No food in your bag yet!');
+    }
+  }
+
   /** Eating food at full health powers you up instead of being wasted. */
   private grantPowerup(): void {
-    this.player.activatePower(this.time.now);
+    this.player.activatePower(this.elapsed);
     audio.sfx('eat');
     this.game.events.emit('ss-celebrate', { variant: 'sparkles', tone: 'success' });
     this.floaty(this.player.x, this.player.y - 40, 'POWERED UP!', '#ffe066');
@@ -599,7 +638,7 @@ export class PlanetScene extends Phaser.Scene {
   }
 
   private hurtPlayer(damage: number, fromX: number): void {
-    const result = this.player.hurt(damage, fromX, this.time.now);
+    const result = this.player.hurt(damage, fromX, this.elapsed);
     if (result === 'hit') audio.sfx('hurt');
     if (result === 'dead') {
       audio.sfx('die');
@@ -611,7 +650,7 @@ export class PlanetScene extends Phaser.Scene {
       this.banner(this.arenaWall ? 'OUCH! try again!' : 'OUCH! back to the rocket...', 0xff6666);
       this.player.setPosition(respawn.x, respawn.y);
       this.player.setVelocity(0, 0);
-      state.healFull(); // kid-friendly: keep everything, try again
+      this.scout.progress.healFull(); // kid-friendly: keep everything, try again
     }
   }
 
@@ -642,16 +681,16 @@ export class PlanetScene extends Phaser.Scene {
   }
 
   private protectPlayerFrom(enemy: Phaser.GameObjects.GameObject): void {
-    this.contactSafeUntil.set(enemy, this.time.now + BALANCE.enemyHitContactCooldownMs);
+    this.contactSafeUntil.set(enemy, this.elapsed + BALANCE.enemyHitContactCooldownMs);
   }
 
   private isPlayerProtectedFrom(enemy: Phaser.GameObjects.GameObject): boolean {
-    return this.time.now < (this.contactSafeUntil.get(enemy) ?? 0);
+    return this.elapsed < (this.contactSafeUntil.get(enemy) ?? 0);
   }
 
   private canTakeSwordHit(enemy: Phaser.GameObjects.GameObject): boolean {
-    if (this.time.now < (this.swordHitSafeUntil.get(enemy) ?? 0)) return false;
-    this.swordHitSafeUntil.set(enemy, this.time.now + BALANCE.attackDurationMs);
+    if (this.elapsed < (this.swordHitSafeUntil.get(enemy) ?? 0)) return false;
+    this.swordHitSafeUntil.set(enemy, this.elapsed + BALANCE.attackDurationMs);
     return true;
   }
 
@@ -687,7 +726,7 @@ export class PlanetScene extends Phaser.Scene {
     hits.add(mon);
     if (!this.canTakeSwordHit(mon)) return;
     this.protectPlayerFrom(mon);
-    const damage = this.player.isPowered(this.time.now) ? 2 : 1;
+    const damage = this.player.isPowered(this.elapsed) ? 2 : 1;
     if (mon.hit(this.player.x, damage)) {
       this.poof(mon.x, mon.y, this.accentColor);
       mon.destroy();
@@ -700,7 +739,7 @@ export class PlanetScene extends Phaser.Scene {
     hits.add(boss);
     if (!this.canTakeSwordHit(boss)) return;
     this.protectPlayerFrom(boss);
-    const damage = this.player.isPowered(this.time.now) ? 2 : 1;
+    const damage = this.player.isPowered(this.elapsed) ? 2 : 1;
     const defeated = boss.hit(this.player.x, damage);
     this.game.events.emit('ss-boss', { name: this.def.boss.name, hp: Math.max(0, boss.hp), max: boss.maxHp });
     if (defeated) this.bossDefeated();
@@ -714,6 +753,7 @@ export class PlanetScene extends Phaser.Scene {
   }
 
   private scanSlashHits(slash: Phaser.Physics.Arcade.Image): void {
+    this.portals.scan(slash);
     // Snapshot the list first: a killing blow here calls mon.destroy(), which
     // removes it from this.monsters mid-iteration. Phaser's Set.iterate caches
     // the length, so a same-scan removal makes it read an undefined entry on the
@@ -798,12 +838,12 @@ export class PlanetScene extends Phaser.Scene {
    * same powered damage and drives boss HP/defeat.
    */
   private fireBlaster(): void {
-    if (!state.hasBlaster()) {
+    if (!this.scout.progress.hasAbility('spaceblaster')) {
       audio.sfx('denied');
       return;
     }
-    if (this.time.now < this.nextBlasterAt) return;
-    this.nextBlasterAt = this.time.now + BALANCE.blasterCooldownMs;
+    if (this.elapsed < this.nextBlasterAt) return;
+    this.nextBlasterAt = this.elapsed + BALANCE.blasterCooldownMs;
 
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     const dir = this.player.facing;
@@ -848,12 +888,22 @@ export class PlanetScene extends Phaser.Scene {
     this.physics.add.collider(orb, this.ground);
     this.tweens.add({ targets: orb, scale: 1.4, yoyo: true, repeat: -1, duration: 500 });
     this.physics.add.overlap(this.player, orb, () => {
+      if (!orb.active || !this.trip.active(this.trip.planet)) return;
+      const oldMax = state.save.hearts.max;
+      const result = this.scout.progress.claim(this.trip.planet, `${this.planetId}:shard`);
+      if (result === 'storage-error') {
+        toast(this, 'No save space. Make room before picking up the shard.');
+        orb.disableBody(true, false);
+        this.time.delayedCall(2500, () => orb.enableBody(false, 0, 0, true, true));
+        return;
+      }
+      if (result !== 'granted' && result !== 'already-owned') return;
       const orbX = orb.x;
       orb.destroy();
-      state.addOrb(this.planetId);
       audio.sfx('orb');
       this.game.events.emit('ss-celebrate', { variant: this.def.celebration ?? 'confetti', tone: 'success' });
-      this.banner(`${this.def.name.toUpperCase()} SHARD GET!  +1 ♥`, ORB_COLORS[this.planetId]);
+      const bonus = state.save.hearts.max > oldMax ? '  +1 ♥' : '';
+      this.banner(`${this.def.name.toUpperCase()} SHARD GET!${bonus}`, ORB_COLORS[this.planetId]);
       this.relocateRocket(orbX);
       toast(this, 'Your ride is here — press E to fly home!');
     });
@@ -907,8 +957,21 @@ export class PlanetScene extends Phaser.Scene {
     );
   }
 
-  update(time: number): void {
-    const intent = this.controls.update();
+  update(_time: number, delta: number): void {
+    // Game time advances while Planet sleeps. Combat time advances only here.
+    this.elapsed += delta;
+    const time = this.elapsed;
+    if (!this.trip.active(this.trip.planet)) return;
+    const frame = this.controls.sample(this.game.loop.frame);
+    if (this.handleUI(frame.ui)) return;
+    const intent: InputIntent = {
+      moveX: frame.moveX, aimX: frame.aimX, aimY: frame.aimY,
+      jump: frame.presses.includes('jump'), attack: frame.presses.includes('attack'),
+      interact: frame.presses.includes('interact'),
+    };
+    if (this.portals.update(intent.interact)) return;
+    if (frame.presses.includes('eat')) this.eat();
+    if (frame.presses.includes('blast')) this.fireBlaster();
 
     // attack swing
     if (this.player.applyIntent(intent, time)) {
