@@ -88,7 +88,8 @@ function game(db = new Map()) {
   const profiles = load(resolve(root, 'src/systems/profiles'));
   state.loadLocal();
   const stored = () => JSON.parse(db.get(guestKey(state.profileId)));
-  return { state, online, profiles, stored, fixture, db, sdk, storage, effects };
+  const { PLANETS } = load(resolve(root, 'src/content'));
+  return { state, online, profiles, stored, fixture, db, sdk, storage, effects, PLANETS };
 }
 
 test('v1 preserves exact bytes, backup, half-hearts, settings, blaster and unlocks', () => {
@@ -191,6 +192,8 @@ test('secrets require a registered entrance and the matching ability', () => {
   assert.equal(state.openEntrance('moon', 'unknown'), 'invalid');
   assert.equal(state.claimSecret('moon', 'moon:crack'), 'invalid');
   state.addItem('spaceblaster');
+  assert.equal(state.openEntrance('moon', 'moon:vault'), 'invalid');
+  assert.equal(state.claimBlaster('jupiter'), 'granted');
   assert.equal(state.openEntrance('moon', 'moon:vault'), 'granted');
   assert.equal(state.claimSecret('moon', 'moon:vault'), 'granted');
   assert.equal(game(db).state.claimSecret('moon', 'moon:vault'), 'already-owned');
@@ -541,4 +544,102 @@ test('import rejects orphaned reward inventory and impossible opened vaults', ()
   assert.doesNotThrow(() => profiles.previewGuest(JSON.stringify(raw)));
   delete raw.save.inventory.spaceblaster;
   assert.throws(() => profiles.previewGuest(JSON.stringify(raw)));
+});
+
+test('only a registered Jupiter pickup awards a single Spaceblaster to an active profile', () => {
+  const { state, stored, db } = game();
+  assert.equal(state.claimBlaster('jupiter'), 'invalid');
+  state.startGuest('Explorer');
+  const start = stored();
+  state.addItem('spaceblaster', 4);
+  assert.equal(state.claimBlaster('moon'), 'invalid');
+  assert.equal(state.claimBlaster('unknown'), 'invalid');
+  assert.deepEqual(stored(), start);
+  assert.equal(state.hasBlaster(), false);
+  assert.equal(state.claimBlaster('jupiter'), 'granted');
+  const after = stored();
+  assert.equal(after.save.inventory.spaceblaster, 1);
+  assert.equal(after.revision, start.revision + 1);
+  assert.equal(state.claimBlaster('jupiter'), 'already-owned');
+  assert.equal(game(db).state.claimBlaster('jupiter'), 'already-owned');
+  assert.deepEqual(stored(), after);
+});
+
+test('Jupiter must still register the Spaceblaster and a legacy owner keeps the original item', () => {
+  const { state, stored, PLANETS } = game(oldSlots());
+  const before = stored();
+  assert.equal(state.claimBlaster('jupiter'), 'already-owned');
+  assert.deepEqual(stored(), before);
+  state.startTemporaryGuest('Visitor');
+  PLANETS.jupiter.collectibles.weapon = { id: 'another-weapon', name: 'Other' };
+  assert.equal(state.claimBlaster('jupiter'), 'invalid');
+  delete PLANETS.jupiter.collectibles.weapon;
+  assert.equal(state.claimBlaster('jupiter'), 'invalid');
+  assert.equal(state.hasBlaster(), false);
+});
+
+test('a rejected weapon stays unavailable through flush and can be claimed once after recovery', () => {
+  const { state, storage, stored } = game();
+  state.startGuest('Explorer');
+  const before = stored();
+  const write = storage.setItem;
+  storage.setItem = (key, bytes) => {
+    if (key === guestKey(state.profileId)) throw new Error('quota');
+    write(key, bytes);
+  };
+  const changes = [];
+  state.onChange(() => changes.push([state.hasBlaster(), state.saveFailed]));
+  assert.equal(state.claimBlaster('jupiter'), 'storage-error');
+  assert.equal(state.saveFailed, true);
+  assert.equal(state.hasBlaster(), false);
+  assert.equal(state.openEntrance('moon', 'moon:vault'), 'invalid');
+  assert.deepEqual(stored(), before);
+  storage.setItem = write;
+  state.flush();
+  assert.deepEqual(stored(), before);
+  assert.equal(state.saveFailed, true);
+  assert.equal(state.claimBlaster('jupiter'), 'granted');
+  assert.equal(state.saveFailed, false);
+  assert.equal(stored().save.inventory.spaceblaster, 1);
+  assert.deepEqual(changes, [[false, true], [true, false]]);
+});
+
+test('retrying an unsaved edit does not carry a rejected unique pickup into the profile', () => {
+  const { state, storage, stored } = game();
+  state.startGuest('Explorer');
+  const before = stored();
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error('quota'); };
+  state.save.currentPlanet = 'jupiter';
+  assert.equal(state.touch(), false);
+  assert.equal(state.claimBlaster('jupiter'), 'storage-error');
+  state.flush();
+  assert.equal(state.saveFailed, true);
+  assert.deepEqual(stored(), before);
+  storage.setItem = write;
+  state.flush();
+  assert.equal(state.saveFailed, false);
+  assert.equal(stored().save.currentPlanet, 'jupiter');
+  assert.equal(stored().save.inventory.spaceblaster, undefined);
+  assert.equal(stored().revision, before.revision + 1);
+});
+
+test('a stale tab never replaces newer progress with a weapon or an edit', () => {
+  const { state, db, stored } = game();
+  state.startGuest('Explorer');
+  const other = game(db);
+  assert.equal(state.addOrb('moon'), 'granted');
+  const newer = stored();
+  assert.equal(other.state.claimBlaster('jupiter'), 'storage-error');
+  assert.equal(other.state.hasBlaster(), false);
+  other.state.save.currentPlanet = 'jupiter';
+  assert.equal(other.state.touch(), false);
+  other.state.flush();
+  assert.equal(other.state.saveFailed, true);
+  assert.deepEqual(stored(), newer);
+  other.state.loadLocal();
+  assert.equal(other.state.saveFailed, false);
+  assert.equal(other.state.claimBlaster('jupiter'), 'granted');
+  assert.deepEqual(stored().save.orbs, ['moon']);
+  assert.equal(stored().save.inventory.spaceblaster, 1);
 });

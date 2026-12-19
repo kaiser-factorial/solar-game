@@ -71,11 +71,12 @@ const WRITE_ERROR = 'Could not save. Check other tabs and storage, then reload.'
 class GameState {
   private current = emptyGuest();
   private handlers = new Set<Handler>();
-  private needsRetry = false;
+  private failure: 'edit' | 'award' | null = null;
   private session = 0;
   private ephemeral = false;
   warning = '';
 
+  get saveFailed(): boolean { return this.failure !== null; }
   get temporary(): boolean { return this.ephemeral; }
   get profileId(): string { return this.current.owner.profileId; }
   get generation(): number { return this.session; }
@@ -90,7 +91,7 @@ class GameState {
   get playerName(): string { return this.current.playerName; }
   get status(): string {
     if (this.ephemeral) return 'Temporary game • not saved';
-    if (this.needsRetry) return WRITE_ERROR;
+    if (this.saveFailed) return WRITE_ERROR;
     if (!this.profileId) return 'No scout selected';
     return this.authed ? 'Saved on this device • cloud sync paused' : 'Saved on this device';
   }
@@ -109,7 +110,7 @@ class GameState {
     this.session++;
     this.current = profile;
     this.warning = warning;
-    this.needsRetry = false;
+    this.failure = null;
     this.notify();
   }
 
@@ -180,12 +181,15 @@ class GameState {
     try {
       if (!this.ephemeral) writeProfile(next, this.current.revision);
     } catch {
-      this.needsRetry = true;
+      // Only edits to the current profile are safe to retry on flush. A
+      // failed award must be earned again and cannot erase a pending edit.
+      if (profile === this.current) this.failure = 'edit';
+      else this.failure ??= 'award';
       this.notify();
       return false;
     }
     this.current = next;
-    this.needsRetry = false;
+    this.failure = null;
     this.notify();
     return true;
   }
@@ -194,7 +198,7 @@ class GameState {
 
   // All writes are local and synchronous until a revision-checked server endpoint exists.
   flush(): void {
-    if (this.needsRetry) this.touch();
+    if (this.failure === 'edit') this.touch();
   }
 
   planet(id: string): WorldProgress & { treasureFound?: number } {
@@ -275,8 +279,17 @@ class GameState {
     });
   }
 
+  claimBlaster(planetId: string): ClaimResult {
+    if (planetId !== 'jupiter' || PLANETS[planetId]?.collectibles.weapon?.id !== 'spaceblaster') return 'invalid';
+    return this.award(planetId, (_, save) => {
+      if (save.inventory.spaceblaster > 0) return false;
+      save.inventory.spaceblaster = 1;
+      return true;
+    });
+  }
+
   addItem(id: string, n = 1): void {
-    if (!Number.isSafeInteger(n) || n <= 0 || (id === 'spaceblaster' && this.hasBlaster())) return;
+    if (!Number.isSafeInteger(n) || n <= 0 || id === 'spaceblaster') return;
     this.save.inventory[id] = (this.save.inventory[id] ?? 0) + n;
     this.touch();
   }
