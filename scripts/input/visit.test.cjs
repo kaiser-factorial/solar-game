@@ -131,8 +131,41 @@ test('a canceled press is removed without stealing a completed quick tap', () =>
   press(1, 'eat');
   window.emit('pointercancel', { pointerId: 1 });
   press(3, 'journal');
+  window.emit('pointerup', { pointerId: 3 });
   press(4, 'up');
   assert.deepEqual(s.sample(1), { ...neutral, aimY: -1, presses: ['eat'], ui: ['journal'] });
+});
+
+test('modal buttons wait for release while movement and combat start immediately', () => {
+  const s = setup();
+  press(1, 'right');
+  press(2, 'attack');
+  press(3, 'toggleSound');
+  const held = { ...neutral, aimX: 1, moveX: 1 };
+  assert.deepEqual(s.sample(1), { ...held, presses: ['attack'], ui: ['toggleSound'] });
+  let tick = 1;
+  for (const control of ['inventory', 'journal', 'pause']) {
+    press(4, control);
+    assert.deepEqual(s.sample(++tick), held);
+    window.emit('pointerup', { pointerId: 4 });
+    window.emit('pointerup', { pointerId: 4 });
+    assert.deepEqual(s.sample(++tick), { ...held, ui: [control] });
+    assert.deepEqual(s.sample(++tick), held);
+  }
+});
+
+test('a canceled or interrupted finger cannot open a dialog on release', () => {
+  const s = setup();
+  press(4, 'journal');
+  window.emit('pointercancel', { pointerId: 4 });
+  press(5, 'pause').emit('lostpointercapture', { pointerId: 5 });
+  press(6, 'inventory');
+  s.reset('rotate');
+  for (const pointerId of [4, 5, 6]) window.emit('pointerup', { pointerId });
+  assert.deepEqual(s.sample(1), neutral);
+  getActiveInput(game).tap('journal');
+  assert.deepEqual(s.sample(2), { ...neutral, ui: ['journal'] });
+  assert.deepEqual(s.sample(3), neutral);
 });
 
 test('two pointers on one pad are independently released', () => {

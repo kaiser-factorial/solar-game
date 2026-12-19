@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type Phaser from 'phaser';
 import { getActiveInput } from '../input/manager';
-import type { Control } from '../input/source';
+import { opensDialog, type Control } from '../input/source';
 import { state } from '../systems/save';
 import './TouchControls.css';
 
@@ -58,14 +58,18 @@ export function TouchControls({ game, disabled = false }: Props) {
         aria-label={label}
         data-control={control}
         onContextMenu={(event) => event.preventDefault()}
+        onTouchEnd={(event) => {
+          // A delayed compatibility click could land on the newly opened dialog.
+          if (opensDialog(control) && event.cancelable) event.preventDefault();
+        }}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.preventDefault();
           getActiveInput(game)?.pressPointer(event.pointerId, control, event.currentTarget);
         }}
         onClick={(event) => {
-          // Touch/mouse activation was handled on down. Keep keyboard and
-          // assistive activation from generating a second press.
+          // Physical pointers already use the down/up handlers. Keyboard
+          // and assistive clicks have no pointer sequence.
           if (event.detail === 0) getActiveInput(game)?.tap(control);
         }}
       >

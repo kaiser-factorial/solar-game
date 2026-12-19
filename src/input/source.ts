@@ -13,6 +13,8 @@ const bindings: Partial<Record<string, Control>> = {
 
 type Pointer = { target: HTMLElement; control: Control };
 type Press = { control: Action | UICommand; pointer?: Pointer };
+export const opensDialog = (control: Control) =>
+  control === 'inventory' || control === 'journal' || control === 'pause';
 
 /** One visit's input. Sampling consumes edges, while held directions persist. */
 export class VisitInput implements InputSource {
@@ -95,7 +97,9 @@ export class VisitInput implements InputSource {
     target.addEventListener('lostpointercapture', this.pointerCancel);
     // Window up/cancel also covers browsers where native capture is unavailable.
     try { target.setPointerCapture(id); } catch { /* pointer already released */ }
-    this.enqueue(control, pointer);
+    // Opening a dialog removes this button. If that happens on down, the
+    // same finger can land on the new dialog's Close button on release.
+    if (!opensDialog(control)) this.enqueue(control, pointer);
   }
 
   private pointerUp = (event: PointerEvent) => this.release(event.pointerId, false);
@@ -105,6 +109,7 @@ export class VisitInput implements InputSource {
     const pointer = this.pointers.get(id);
     if (!pointer) return;
     if (cancel) this.queue = this.queue.filter(press => press.pointer !== pointer);
+    else if (opensDialog(pointer.control)) this.enqueue(pointer.control);
     this.pointers.delete(id);
     const { target } = pointer;
     if (![...this.pointers.values()].some(other => other.target === target)) {
@@ -123,7 +128,7 @@ export class VisitInput implements InputSource {
     this.keys.clear();
     this.taps.clear();
     this.queue = [];
-    for (const id of this.pointers.keys()) this.release(id, false);
+    for (const id of this.pointers.keys()) this.release(id, true);
   }
 
   sample(tick: number): InputFrame {
