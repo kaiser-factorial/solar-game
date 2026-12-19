@@ -18,6 +18,7 @@ type Press = { control: Action | UICommand; pointer?: Pointer };
 export class VisitInput implements InputSource {
   private readonly keys = new Map<string, Control>();
   private readonly pointers = new Map<number, Pointer>();
+  private readonly taps = new Set<Control>();
   private queue: Press[] = [];
   private lastTick?: number;
   private active = false;
@@ -79,6 +80,13 @@ export class VisitInput implements InputSource {
 
   private keyUp = (event: KeyboardEvent) => { this.keys.delete(event.code); };
 
+  /** An assistive click has no pointer to hold. Apply its direction for one tick. */
+  tap(control: Control): void {
+    if (!this.active) return;
+    this.taps.add(control);
+    this.enqueue(control);
+  }
+
   pressPointer(id: number, control: Control, target: HTMLElement): void {
     if (!this.active || this.pointers.has(id)) return;
     const pointer = { target, control };
@@ -113,6 +121,7 @@ export class VisitInput implements InputSource {
 
   reset(_reason: Parameters<InputSource['reset']>[0]): void {
     this.keys.clear();
+    this.taps.clear();
     this.queue = [];
     for (const id of this.pointers.keys()) this.release(id, false);
   }
@@ -120,6 +129,10 @@ export class VisitInput implements InputSource {
   sample(tick: number): InputFrame {
     const held = new Set(this.keys.values());
     for (const { control } of this.pointers.values()) held.add(control);
+    if (tick !== this.lastTick) {
+      for (const control of this.taps) held.add(control);
+      this.taps.clear();
+    }
     const moveX = Number(held.has('right')) - Number(held.has('left'));
     const aimY = Number(held.has('down')) - Number(held.has('up'));
     const presses: Action[] = [];

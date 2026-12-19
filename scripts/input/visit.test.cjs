@@ -218,3 +218,16 @@ test('scene cycling does not multiply handlers or trap stale input', () => {
     assert.deepEqual(owner.events.eventNames(), []);
   }
 });
+
+test('assistive activation is a single tick and cannot cross a reset', () => {
+  const s = setup();
+  const input = getActiveInput(game);
+  input.tap('right');
+  input.tap('jump');
+  assert.deepEqual(s.sample(1), { ...neutral, moveX: 1, aimX: 1, presses: ['jump'] });
+  assert.deepEqual(s.sample(2), neutral);
+  input.tap('inventory');
+  input.tap('left');
+  input.reset('menu');
+  assert.deepEqual(s.sample(3), neutral);
+});
