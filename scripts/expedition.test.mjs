@@ -39,7 +39,7 @@ test('only the current visit can earn its own award, once', () => {
   assert.equal(state.openEntrance('moon', sword.id), 'granted');
   const room = trip.enter(sword);
   assert.ok(room);
-  const visit = trip.participant(room, input, sword);
+  const visit = trip.participant(room, input);
   assert.equal(progress.claim(trip.planet, stone), 'invalid');
   assert.equal(visit.progress.claim(room, vault.rewardId), 'invalid');
   assert.equal(visit.progress.claim({ ...room, actorId: 'other' }, sword.rewardId), 'invalid');
@@ -80,4 +80,21 @@ test('an old shard unlocks travel without another heart or a fabricated claim', 
   assert.equal(canLand('earth'), true);
   assert.equal(state.addOrb('moon'), 'already-owned');
   assert.deepEqual(state.snapshot(), before);
+});
+
+test('even an unlocked second gate cannot substitute its reward into a live visit', () => {
+  state.startTemporaryGuest('Scout');
+  state.addItem('spaceblaster');
+  state.openEntrance('moon', sword.id);
+  state.openEntrance('moon', vault.id);
+  const trip = new Expedition('moon');
+  const mixed = { ...vault, roomId: sword.roomId };
+  assert.equal(trip.enter(mixed), null);
+  const origin = trip.enter(sword);
+  const visit = trip.participant(origin, input);
+  assert.equal(visit.progress.claim(origin, vault.rewardId), 'invalid');
+  assert.equal(visit.progress.claim(origin, sword.rewardId), 'granted');
+  trip.leave(origin);
+  assert.throws(() => trip.participant(origin, input), /visit has ended/);
+  assert.equal(state.save.inventory[vault.rewardId], undefined);
 });

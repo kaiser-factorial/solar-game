@@ -133,7 +133,7 @@ export class Portals {
           scene.game.events.emit('ss-scene', 'room');
           audio.music(secret.requires?.ability === 'spaceblaster' ? 'neptune' : 'saturn');
         });
-        return trip.participant(origin, createInputSource(room), secret);
+        return trip.participant(origin, createInputSource(room));
       },
       onUI: this.ui,
       leave: died => {

@@ -1,5 +1,6 @@
 import { FOOD_HEALS, PLANETS } from '../content';
 import type { ClaimResult, EventOrigin, InputSource, PlayerContext, SecretDef } from '../contracts/game';
+import { MOON_SECRETS } from '../rooms/moon';
 import { state } from './save';
 import { treasureId } from './profiles';
 
@@ -12,6 +13,7 @@ export class Expedition {
   private readonly generation = state.generation;
   private readonly actorId = `local-${++nextId}`;
   private current: EventOrigin | null;
+  private chamber?: SecretDef;
   readonly planet: EventOrigin;
 
   constructor(readonly planetId: string) {
@@ -28,22 +30,29 @@ export class Expedition {
   }
 
   enter(secret: SecretDef): EventOrigin | null {
-    if (!this.active(this.planet) || !state.planet(this.planetId).openedEntrances.includes(secret.id)) return null;
+    // Only an authored door can mint a chamber visit and bind its reward.
+    if (!this.active(this.planet) || this.planetId !== 'moon' || !MOON_SECRETS.includes(secret) ||
+        !state.planet(this.planetId).openedEntrances.includes(secret.id)) return null;
+    this.chamber = secret;
     this.current = this.origin(secret.roomId);
     return this.current;
   }
 
   leave(origin: EventOrigin): boolean {
     if (!this.active(origin) || origin === this.planet) return false;
+    this.chamber = undefined;
     this.current = this.planet;
     return true;
   }
 
   end(): void {
+    this.chamber = undefined;
     this.current = null;
   }
 
-  participant(origin: EventOrigin, input: InputSource, room?: SecretDef): PlayerContext {
+  participant(origin: EventOrigin, input: InputSource): PlayerContext {
+    if (!this.active(origin)) throw new Error('This visit has ended');
+    const room = this.chamber;
     const active = () => this.active(origin);
     const claim = (source: EventOrigin, id: string): ClaimResult => {
       if (source !== origin || !active()) return 'invalid';
