@@ -32,4 +32,19 @@ const game = new Phaser.Game({
 // Debug/test handle (also handy for tuning with the nephews from the console).
 (window as unknown as { __game: Phaser.Game }).__game = game;
 
+// Phaser's orientation handler can fit the canvas to the old parent size
+// and then record the new size as already measured. Refresh from the actual
+// layout, including browser chrome and fullscreen changes, without polling.
+game.events.once(Phaser.Core.Events.READY, () => {
+  const parent = game.canvas.parentElement;
+  if (!parent || typeof ResizeObserver === 'undefined') return;
+  const fit = new ResizeObserver(() => {
+    if (!parent.clientWidth || !parent.clientHeight) return;
+    game.scale.getParentBounds();
+    game.scale.refresh();
+  });
+  fit.observe(parent);
+  game.events.once(Phaser.Core.Events.DESTROY, () => fit.disconnect());
+});
+
 mountReactOverlay(game);

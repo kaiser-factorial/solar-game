@@ -16,6 +16,14 @@ await runCase(site, 'fullscreen, map controls, settings, rotation, pause and den
           (active ? 'Exit fullscreen' : 'Fullscreen'), {}, active);
     }
 
+    async function checkFit() {
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector('canvas').getBoundingClientRect();
+        const expected = Math.min(innerWidth, innerHeight * 16 / 9);
+        return Math.abs(canvas.width - expected) < 1 && Math.abs(canvas.height - expected * 9 / 16) < 1;
+      });
+    }
+
     // The fullscreen element must contain both Phaser and the React portals.
     await tap('#ss-display .ss-fullscreen');
     await checkFull(true);
@@ -25,6 +33,7 @@ await runCase(site, 'fullscreen, map controls, settings, rotation, pause and den
     // A visible browser toolbar can leave only 255 CSS pixels of height.
     // Checking only button centers missed a 21px overlap on this screen.
     await page.setViewport({ width: 568, height: 255, hasTouch: true, isMobile: true, isLandscape: true });
+    await checkFit();
     await page.waitForFunction(() => {
       const targets = [...document.querySelectorAll('.ss-creator button,.ss-creator-display button')];
       const rects = targets.map(button => button.getBoundingClientRect());
@@ -36,6 +45,7 @@ await runCase(site, 'fullscreen, map controls, settings, rotation, pause and den
     });
     await page.setViewport({ width: 320, height: 568, hasTouch: true, isMobile: true });
     await checkFull(true);
+    await checkFit();
     await tap('button::-p-text(BLAST OFF)');
     await page.waitForSelector('.fb-tools');
     await checkFull(true);
@@ -67,6 +77,7 @@ await runCase(site, 'fullscreen, map controls, settings, rotation, pause and den
     assert.ok(await page.evaluate(() => window.__game.scene.isPaused('Planet')));
 
     await page.setViewport({ width: 667, height: 375, hasTouch: true, isMobile: true, isLandscape: true });
+    await checkFit();
     await tap('[data-control="pause"]');
     await page.waitForSelector('dialog[open] .fb-options');
     await checkFull(true);
