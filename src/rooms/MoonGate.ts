@@ -83,13 +83,13 @@ export class MoonGate {
     this.glint.setVisible(!completed);
   }
 
-  hint(near: boolean, hasAbility: boolean): void {
+  hint(near: boolean, hasAbility: boolean, advice = ''): void {
     this.message.setVisible(near);
     if (!near) return;
-    const text = this.open
-      ? this.completed ? 'Cleared!  E / Enter to revisit' : 'E / Enter'
+    const text = advice || (this.open
+      ? this.completed ? 'Cleared! Tap Enter or press E' : 'Tap Enter or press E'
       : hasAbility && this.secret.requires?.ability === 'spaceblaster'
-        ? 'Blast the lock from the side!' : this.secret.clue;
+        ? 'Blast the lock from the side!' : this.secret.clue);
     if (this.message.text !== text) this.message.setText(text);
   }
 

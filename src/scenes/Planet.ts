@@ -523,7 +523,7 @@ export class PlanetScene extends Phaser.Scene {
       this.controls.destroy();
     });
 
-    this.rocketHint = txt(this, this.rocketX, groundTop(3) - 80, 'E / Fly home', 14, '#ffe08a')
+    this.rocketHint = txt(this, this.rocketX, groundTop(3) - 80, 'Tap Fly or press E', 16, '#ffe08a')
       .setDepth(10)
       .setVisible(false);
 

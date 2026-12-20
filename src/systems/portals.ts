@@ -23,6 +23,7 @@ export class Portals {
   private readonly gates: Gate[] = [];
   private readonly sensors: Phaser.Physics.Arcade.StaticGroup;
   private near?: Gate;
+  private hint: 'Enter' | 'Sword' | 'Blast' | null = null;
 
   constructor(
     private scene: Phaser.Scene,
@@ -91,16 +92,7 @@ export class Portals {
     audio.sfx('pickup');
   }
 
-  actionHint(): 'Enter' | 'Sword' | 'Blast' | null {
-    const gate = this.near;
-    if (!gate) return null;
-    const inReach = Math.abs(this.player.x - gate.sensor.x) <= 64;
-    if (this.open(gate)) return inReach ? 'Enter' : null;
-    if (gate.secret.requires?.ability === 'spaceblaster') {
-      return this.scout.progress.hasAbility('spaceblaster') ? 'Blast' : null;
-    }
-    return inReach ? 'Sword' : null;
-  }
+  actionHint() { return this.hint; }
 
   update(interact: boolean): boolean {
     const { player, trip } = this;
@@ -110,13 +102,28 @@ export class Portals {
     if (near !== this.near) {
       this.near?.art.hint(false, false);
       this.near = near;
-      if (near) {
-        const { secret } = near;
-        state.discoverSecret(trip.planetId, secret.id);
-        near.art.hint(true, this.scout.progress.hasAbility(secret.requires?.ability ?? 'sword'));
-      }
+      if (near) state.discoverSecret(trip.planetId, near.secret.id);
     }
-    if (!interact || !near || Math.abs(player.x - near.sensor.x) > 64 || !this.open(near)) return false;
+    this.hint = null;
+    if (!near) return false;
+
+    // Give the same guidance on the seal and the touch controls. Being
+    // close enough to discover a gate does not mean it can be entered.
+    const dx = near.sensor.x - player.x;
+    const inReach = Math.abs(dx) <= 64;
+    const ability = near.secret.requires?.ability ?? 'sword';
+    const equipped = this.scout.progress.hasAbility(ability);
+    let advice = '';
+    if (this.open(near)) {
+      if (inReach) this.hint = 'Enter';
+      else advice = 'Move closer!';
+    } else if (equipped) {
+      if (ability === 'sword' && !inReach) advice = 'Move closer!';
+      else if (dx * player.facing < 0) advice = 'Face the door!';
+      else this.hint = ability === 'spaceblaster' ? 'Blast' : 'Sword';
+    }
+    near.art.hint(true, equipped, advice);
+    if (!interact || this.hint !== 'Enter') return false;
     this.enter(near);
     return true;
   }
