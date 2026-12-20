@@ -676,3 +676,38 @@ test('invalid food counts and overflow cannot mutate or poison the active profil
   state.addItem('star-berry');
   assert.equal(stored().save.inventory['star-berry'], 2);
 });
+
+test('a saved guest survives selection failure and can be selected without a second write to the slot', () => {
+  const source = game(oldSlots());
+  const raw = source.profiles.exportGuest(source.state.profileId);
+  for (const action of ['create', 'import']) {
+    const { state, profiles, storage, db } = game();
+    state.startGuest('Current');
+    const prior = state.profileId;
+    const original = db.get(guestKey(prior));
+    const set = storage.setItem;
+    storage.setItem = (key, bytes) => {
+      if (key === active) throw new Error('selector unavailable');
+      set(key, bytes);
+    };
+    let savedId;
+    assert.throws(() => action === 'create' ? state.startGuest('New', hero) : state.importGuest(raw),
+      error => {
+        assert.ok(error instanceof profiles.GuestSelectionError);
+        savedId = error.id;
+        return true;
+      });
+    assert.equal(state.profileId, prior);
+    assert.equal(db.get(active), prior);
+    assert.equal(db.get(guestKey(prior)), original);
+    const saved = db.get(guestKey(savedId));
+    assert.deepEqual(JSON.parse(saved).character, hero);
+    assert.equal(state.guests().length, 2);
+    storage.setItem = set;
+    state.switchGuest(savedId);
+    assert.equal(state.profileId, savedId);
+    assert.equal(db.get(guestKey(savedId)), saved);
+    assert.equal(state.guests().length, 2);
+    assert.equal(game(db).state.profileId, savedId);
+  }
+});

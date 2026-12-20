@@ -303,6 +303,24 @@ export function previewGuest(raw: string): Profile {
   return profile;
 }
 
+// Saving a new guest and choosing the default scout are separate browser
+// writes. If the second fails, keep the verified slot and retry only selection.
+export class GuestSelectionError extends Error {
+  constructor(readonly id: string) {
+    super('Scout saved. Could not select that scout.');
+  }
+}
+
+export function createGuestSlot(profile: Profile): void {
+  check(profile.owner.kind === 'guest');
+  writeProfile(profile, null);
+  try {
+    selectGuest(profile.owner.profileId);
+  } catch {
+    throw new GuestSelectionError(profile.owner.profileId);
+  }
+}
+
 export function importGuest(raw: string): Profile {
   const source = previewGuest(raw);
   const id = source.importedFrom ?? source.owner.profileId;
@@ -313,7 +331,6 @@ export function importGuest(raw: string): Profile {
     ...source, owner: { kind: 'guest', profileId: newId() },
     importedFrom: id, revision: 1, dirty: false,
   };
-  writeProfile(profile, null);
-  selectGuest(profile.owner.profileId);
+  createGuestSlot(profile);
   return profile;
 }

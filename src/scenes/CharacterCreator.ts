@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { GuestSelectionError } from '../systems/profiles';
 import { state, type Character } from '../systems/save';
 import { ensurePlayerTexture, OPTION_NAMES } from '../systems/textures';
 import { sprinkleStars, txt } from '../systems/ui';
@@ -41,8 +42,17 @@ export class CharacterCreatorScene extends Phaser.Scene {
       for (const slot of SLOTS) this.ch[slot] = Math.floor(Math.random() * OPTION_COUNT);
       this.refresh();
     };
-    const onBack = () => this.scene.start('SignIn');
-    const onDone = () => this.done(guestName);
+    // Phaser queues scene changes. Commit just one choice even when two
+    // fingers lift before the following frame runs SHUTDOWN.
+    let leaving = false;
+    const exit = (back: boolean) => {
+      if (leaving) return;
+      leaving = true;
+      if (back) this.scene.start('SignIn', {});
+      else this.done(guestName);
+    };
+    const onBack = () => exit(true);
+    const onDone = () => exit(false);
     this.game.events.on('ss-creator-back', onBack);
 
     this.game.events.on('ss-creator-cycle', onCycle);
@@ -71,8 +81,10 @@ export class CharacterCreatorScene extends Phaser.Scene {
     if (guestName) {
       try {
         state.startGuest(guestName, { ...this.ch });
-      } catch {
-        this.scene.start('SignIn', { unsaved: { name: guestName, character: { ...this.ch } } });
+      } catch (error) {
+        this.scene.start('SignIn', error instanceof GuestSelectionError
+          ? { savedGuest: error.id }
+          : { unsaved: { name: guestName, character: { ...this.ch } } });
         return;
       }
     } else {

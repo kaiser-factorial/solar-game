@@ -116,7 +116,9 @@ await runCase(site, 'Back cancels drafts, Continue resumes a real scout, backups
     assert.deepEqual(await saves(), initial);
     await page.type('#ss-name', 'Rye');
     await tap('#ss-guest');
-    await tap('button::-p-text(BLAST OFF)');
+    // Both taps can land before Phaser processes its scene-change queue.
+    const launch = await page.waitForSelector('button::-p-text(BLAST OFF)', { visible: true });
+    await launch.evaluate(button => { button.click(); button.click(); });
     await page.waitForSelector('.fb-tools');
     await page.reload();
     await page.waitForSelector('#ss-continue');
@@ -134,4 +136,51 @@ await runCase(site, 'Back cancels drafts, Continue resumes a real scout, backups
     assert.deepEqual(await saves(), before);
     await tap('#ss-continue');
     await page.waitForSelector('.fb-tools');
+  });
+
+await runCase(site, 'retry selecting an already saved scout and recover an unsaved draft',
+  { width: 740, height: 360, isMobile: true, isLandscape: true, hasTouch: true }, async page => {
+    const tap = async selector => (await page.waitForSelector(selector, { visible: true })).tap();
+    const slots = () => page.evaluate(() => Object.fromEntries(Object.entries(localStorage)
+      .filter(([key]) => key.startsWith('moon-shard:v2:guest:'))));
+    await page.type('#ss-name', 'Rye');
+    await tap('#ss-guest');
+    await page.evaluate(() => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'moon-shard:v2:active-guest') {
+          Storage.prototype.setItem = setItem;
+          throw new DOMException('Test', 'QuotaExceededError');
+        }
+        setItem.call(this, key, value);
+      };
+    });
+    await tap('button::-p-text(BLAST OFF)');
+    await page.waitForSelector('#ss-retry-switch');
+    assert.equal(await page.$('#ss-temporary'), null);
+    const before = await slots();
+    assert.equal(Object.keys(before).length, 1);
+    await tap('#ss-retry-switch');
+    await page.waitForSelector('#ss-continue');
+    assert.equal(await page.$eval('.ss-welcome-name', el => el.textContent), 'Rye');
+    assert.deepEqual(await slots(), before);
+
+    await tap('#ss-new');
+    await tap('#ss-new-yes');
+    await tap('#ss-guest');
+    await page.evaluate(() => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith('moon-shard:v2:guest:')) throw new DOMException('Test', 'QuotaExceededError');
+        setItem.call(this, key, value);
+      };
+    });
+    await tap('button::-p-text(BLAST OFF)');
+    await tap('#ss-temporary');
+    await page.waitForSelector('.fb-tools');
+    assert.deepEqual(await slots(), before);
+    await page.reload();
+    await page.waitForSelector('#ss-continue');
+    assert.equal(await page.$eval('.ss-welcome-name', el => el.textContent), 'Rye');
+    assert.deepEqual(await slots(), before);
   });

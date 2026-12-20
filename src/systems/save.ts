@@ -2,7 +2,7 @@ import { FOOD_HEALS, PLANETS } from '../content';
 import type { ClaimResult, EatResult, ProgressView } from '../contracts/game';
 import { SECRET_REWARDS } from './profilesSecrets';
 import {
-  emptyProgress, guestProfiles, importGuest, isPlanet, loadGuest, newId,
+  createGuestSlot, emptyProgress, guestProfiles, importGuest, isPlanet, loadGuest, newId,
   readAccount, readCharacter, readGuest, readSave, scoutName, selectAccount, selectGuest, treasureId, writeProfile,
   type Profile,
 } from './profiles';
@@ -131,8 +131,7 @@ class GameState {
     const profile = emptyGuest(scoutName(name), newId());
     profile.character = character;
     profile.revision = 1;
-    writeProfile(profile, null);
-    selectGuest(profile.owner.profileId);
+    createGuestSlot(profile);
     this.activate(profile);
   }
 

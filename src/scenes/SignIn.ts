@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { state, type Character } from '../systems/save';
-import { exportGuest, previewGuest } from '../systems/profiles';
+import { exportGuest, GuestSelectionError, previewGuest } from '../systems/profiles';
 import { configured, signInWithNamePin, signOutUser } from '../lib/supabase';
 import { levelId, startPractice } from '../systems/levelCode';
 import { PLANETS } from '../content';
@@ -59,7 +59,7 @@ export class SignInScene extends Phaser.Scene {
     super('SignIn');
   }
 
-  create(data: { unsaved?: { name: string; character: Character } } = {}): void {
+  create(data: { savedGuest?: string; unsaved?: { name: string; character: Character } } = {}): void {
     sprinkleStars(this);
     this.pending = false;
     const lobby = this.lobby = document.createElement('div');
@@ -75,6 +75,11 @@ export class SignInScene extends Phaser.Scene {
     // The overlay can now mount its fullscreen button in the lobby.
     this.game.events.emit('ss-scene', 'signin');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => lobby.remove());
+    if (data.savedGuest) {
+      this.savedScout(data.savedGuest);
+      delete data.savedGuest;
+      return;
+    }
     const draft = data.unsaved;
     if (draft) {
       delete data.unsaved;
@@ -100,6 +105,15 @@ export class SignInScene extends Phaser.Scene {
     }
     this.showHome();
     if (state.warning) this.message(state.warning);
+  }
+
+  private savedScout(id: string): void {
+    this.screen('<h2>Scout saved!</h2><p>We couldn’t switch players. Check device storage and try again.</p>');
+    this.button('ss-retry-switch', 'Try again', () => {
+      state.switchGuest(id);
+      this.showHome();
+    }).className = 'primary';
+    this.button('ss-back', 'Back', () => this.showHome());
   }
 
   private message(text: string): void {
@@ -295,7 +309,8 @@ export class SignInScene extends Phaser.Scene {
           try {
             state.importGuest(raw);
             this.showHome();
-          } catch {
+          } catch (error) {
+            if (error instanceof GuestSelectionError) return this.savedScout(error.id);
             this.message('This scout already exists or could not be saved.');
           }
         }).className = 'primary';
