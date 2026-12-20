@@ -1,3 +1,4 @@
+import { assistedSwordAim } from '../input/swordAim';
 import { publishHint } from '../input/hints';
 import Phaser from 'phaser';
 import { BALANCE } from '../systems/balance';
@@ -1033,6 +1034,11 @@ export class PlanetScene extends Phaser.Scene {
     // attack swing
     if (this.player.applyIntent(intent, time)) {
       audio.sfx('attack');
+      // Keep the blade facing a nearby gate or boss. Otherwise a tap can
+      // reach an enemy overhead or below when a forward swing would miss.
+      if (frame.assistAim && !intent.aimY && !this.boss?.awake && this.portals.actionHint() !== 'Sword') {
+        intent.aimY = assistedSwordAim(this.player, this.monsters);
+      }
       this.createSlash(intent);
     }
 

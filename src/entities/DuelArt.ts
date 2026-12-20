@@ -78,12 +78,12 @@ export class DuelArt {
     const moon = kind === 'lunar-charge';
     const beat = Math.sin(time / 140);
     const open = phase === 'open';
-    const text = open ? (moon ? 'Stunned! Swing now!' : 'Strike the flower!')
+    const text = open ? (moon ? 'Get close and swing!' : 'Strike the flower!')
       : phase === 'recover' ? 'Get ready…'
       : phase === 'ready' ? (moon ? 'Watch the arrows!' : 'Watch the vine!')
       : moon ? 'Jump over the charge!'
       : phase === 'warn' ? 'A knot is growing!'
-      : phase === 'return' ? 'Vine cut!' : 'Cut the knot!';
+      : phase === 'return' ? 'Vine cut!' : 'Face the knot and cut!';
     if (this.cue.text !== text) this.cue.setText(text).setVisible(true).setColor(open ? '#72ffdc' : '#ffdf75');
     this.timer.clear();
     if (open || phase === 'seed' || phase === 'warn') {
