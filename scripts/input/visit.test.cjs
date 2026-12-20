@@ -142,7 +142,7 @@ test('modal buttons wait for release while movement and combat start immediately
   press(2, 'attack');
   press(3, 'toggleSound');
   const held = { ...neutral, aimX: 1, moveX: 1 };
-  assert.deepEqual(s.sample(1), { ...held, presses: ['attack'], ui: ['toggleSound'] });
+  assert.deepEqual(s.sample(1), { ...held, assistAim: true, presses: ['attack'], ui: ['toggleSound'] });
   let tick = 1;
   for (const control of ['inventory', 'journal', 'pause']) {
     press(4, control);
@@ -263,4 +263,36 @@ test('assistive activation is a single tick and cannot cross a reset', () => {
   input.tap('left');
   input.reset('menu');
   assert.deepEqual(s.sample(3), neutral);
+});
+
+test('only a touch sword press asks for help, once, unless explicitly aiming', () => {
+  const s = setup();
+  press(1, 'attack');
+  window.emit('pointerup', { pointerId: 1 });
+  assert.equal(s.sample(1).assistAim, true);
+  assert.deepEqual(s.sample(2), neutral);
+  key('KeyX');
+  assert.deepEqual(s.sample(3), { ...neutral, presses: ['attack'] });
+  up('KeyX');
+  s.tap('attack');
+  assert.equal(s.sample(4).assistAim, true);
+  press(2, 'attack');
+  window.emit('pointercancel', { pointerId: 2 });
+  assert.deepEqual(s.sample(5), neutral);
+});
+
+test('assisted swings respect reach, facing and disabled bodies', () => {
+  const { assistedSwordAim } = load('swordAim', { '../systems/balance': { BALANCE: { attackReach: 40 } } });
+  const player = { facing: 1, body: { center: { x: 0, y: 0 }, top: -21, bottom: 21 } };
+  const enemy = (x, y) => ({ active: true, body: { enable: true, top: y-10, bottom: y+10, left: x-10, right: x+10 } });
+  const aim = (...list) => assistedSwordAim(player, { getChildren: () => list });
+  const above = enemy(0, -50);
+  assert.equal(aim(above), -1);
+  assert.equal(aim(enemy(0, 50)), 1);
+  assert.equal(aim(enemy(0, 90)), 0);
+  assert.equal(aim(above, enemy(40, 0)), 0);
+  player.facing = -1;
+  assert.equal(aim(above, enemy(40, 0)), -1);
+  above.body.enable = false;
+  assert.equal(aim(above), 0);
 });

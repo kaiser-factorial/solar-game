@@ -37,6 +37,9 @@ await runCase(site, 'app switch, held touch, reach, facing, chamber hints and re
     await tap('.fb-tools button::-p-text(Worlds)');
     await tap('[aria-label="Land on Moon"]');
     await hint('Fly');
+    assert.deepEqual(await page.$$eval('.ss-pad button', list => list.map(el => el.dataset.control)),
+      ['left', 'right']);
+    assert.ok(await page.$('[data-control="jump"]'));
     const right = await page.$('[data-control="right"]');
     const { x, y } = await right.clickablePoint();
     const finger = await page.touchscreen.touchStart(x, y);

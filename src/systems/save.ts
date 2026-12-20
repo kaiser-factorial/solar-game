@@ -127,8 +127,9 @@ class GameState {
     try { return guestProfiles(); } catch { return []; }
   }
 
-  startGuest(name: string): void {
+  startGuest(name: string, character: Character | null = null): void {
     const profile = emptyGuest(scoutName(name), newId());
+    profile.character = character;
     profile.revision = 1;
     writeProfile(profile, null);
     selectGuest(profile.owner.profileId);

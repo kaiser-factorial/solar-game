@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { state } from '../systems/save';
+import { state, type Character } from '../systems/save';
 import { exportGuest, previewGuest } from '../systems/profiles';
 import { configured, signInWithNamePin, signOutUser } from '../lib/supabase';
 import { sprinkleStars } from '../systems/ui';
@@ -35,6 +35,9 @@ const style = `
   #ss-lobby :focus-visible { outline: 3px solid #ffe08a; outline-offset: 1px; }
   #ss-lobby .subtle { font-size: 14px; color: #b1c5f5; }
   #ss-lobby #ss-msg { color: #ffe08a; margin-top: 8px; }
+  #ss-lobby #ss-files {
+    color: #b1c5f5; border-color: transparent; background: none; font-size: 15px; text-decoration: underline;
+  }
   #ss-lobby .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   @media (max-height: 460px) {
     #ss-lobby h1 { font-size: 26px; margin-bottom: 6px; }
@@ -52,7 +55,7 @@ export class SignInScene extends Phaser.Scene {
     super('SignIn');
   }
 
-  create(): void {
+  create(data: { unsaved?: { name: string; character: Character } } = {}): void {
     sprinkleStars(this);
     this.pending = false;
     const lobby = this.lobby = document.createElement('div');
@@ -68,8 +71,20 @@ export class SignInScene extends Phaser.Scene {
     // The overlay can now mount its fullscreen button in the lobby.
     this.game.events.emit('ss-scene', 'signin');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => lobby.remove());
+    const draft = data.unsaved;
+    if (draft) {
+      delete data.unsaved;
+      this.screen('<h2>Storage is full or unavailable</h2><p>Progress in a temporary game will be lost when you leave.</p>');
+      this.button('ss-temporary', 'Play without saving', () => {
+        state.startTemporaryGuest(draft.name);
+        state.character = draft.character;
+        this.next();
+      });
+      this.button('ss-back', 'Back', () => this.showHome());
+      return;
+    }
     this.showHome();
-    this.message(state.warning);
+    if (state.warning) this.message(state.warning);
   }
 
   private message(text: string): void {
@@ -111,7 +126,7 @@ export class SignInScene extends Phaser.Scene {
   }
 
   private next(): void {
-    this.scene.start(state.character ? 'StarMap' : 'CharacterCreator');
+    this.scene.start(state.character ? 'StarMap' : 'CharacterCreator', {});
   }
 
   private showHome(): void {
@@ -128,13 +143,16 @@ export class SignInScene extends Phaser.Scene {
         ? '<h2>Leave this temporary game?</h2><p>This scout will be lost.</p>'
         : '<h2>Start a new scout?</h2><p>Your current game stays safe on this device.</p>');
       this.button('ss-new-yes', 'Yes, start fresh', async () => {
-        await signOutUser();
+        if (state.authed || state.temporary) await signOutUser();
         this.showNew();
         this.message(state.warning);
       }).className = 'primary';
       this.button('ss-new-cancel', 'Never mind', () => this.showHome());
     });
-    if (!state.authed && !state.temporary) this.transferButtons(true);
+    if (!state.authed && !state.temporary) {
+      if (configured()) this.button('ss-online', 'Sign in', () => this.showLogin(''));
+      this.saveFiles(true);
+    }
   }
 
   private showGuests(): void {
@@ -156,24 +174,27 @@ export class SignInScene extends Phaser.Scene {
     this.screen(`<h2>Who's playing?</h2>
       <input id="ss-name" aria-label="Scout name" maxlength="12" placeholder="Your name" autocomplete="off">`);
     const name = () => this.lobby.querySelector<HTMLInputElement>('#ss-name')!.value.trim();
+    // A new scout stays a draft until Blast Off. Going back must not create a
+    // second save or displace the previous player on this device.
+    if (state.profileId) {
+      this.button('ss-continue', '▶ Continue as ' + state.playerName, () => this.next()).className = 'primary';
+    } else if (state.guests().length) {
+      this.button('ss-continue', '▶ Continue', () => this.showGuests()).className = 'primary';
+    }
     this.button('ss-guest', 'Play as guest', () => {
-      const chosen = name() || 'Scout';
-      try {
-        state.startGuest(chosen);
-        this.next();
-      } catch {
-        this.screen('<h2>Storage is full or unavailable</h2><p>Progress in a temporary game will be lost when you leave.</p>');
-        this.button('ss-temporary', 'Play without saving', () => {
-          state.startTemporaryGuest(chosen);
-          this.next();
-        });
-        this.button('ss-back', 'Back', () => this.showHome());
-      }
-    }).className = 'primary';
-    if (state.guests().length) this.button('ss-switch', 'Switch scout', () => this.showGuests());
-    if (configured()) this.button('ss-online', 'Existing account', () => this.showLogin(name()));
-    this.transferButtons(false);
-    this.message('Guest games stay on this device.');
+      this.scene.start('CharacterCreator', { guestName: name() || 'Scout' });
+    }).className = this.actions.querySelector('#ss-continue') ? '' : 'primary';
+    if (configured()) this.button('ss-online', 'Sign in', () => this.showLogin(name()));
+    this.saveFiles(false);
+    this.message('Guest games stay in this browser.');
+  }
+
+  private saveFiles(canExport: boolean): void {
+    this.button('ss-files', 'Save files', () => {
+      this.screen('<h2>Save files</h2><p class="subtle">Move a scout between browsers. Importing creates a separate scout.</p>');
+      this.transferButtons(canExport);
+      this.button('ss-back', 'Back', () => this.showHome());
+    });
   }
 
   private showLogin(name: string): void {
@@ -193,7 +214,7 @@ export class SignInScene extends Phaser.Scene {
       if (!result.ok) return this.message(result.error ?? 'Could not sign in.');
       this.next();
     }).className = 'primary';
-    this.button('ss-back', 'Back', () => this.showNew());
+    this.button('ss-back', 'Back', () => this.showHome());
   }
 
   private transferButtons(canExport: boolean): void {

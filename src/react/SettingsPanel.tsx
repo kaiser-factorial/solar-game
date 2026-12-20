@@ -12,7 +12,7 @@ const controls = [
   ['Move', '← → / A D', 'Left/right'],
   ['Jump', 'Space', 'Big ↑'],
   ['Swing', 'X or J', 'Sword'],
-  ['Aim sword', '↑ ↓ / W S', 'Up/down'],
+  ['Aim sword', '↑ ↓ / W S', 'Automatic'],
   ['Use', 'E', 'Door'],
   ['Eat', 'F', 'Apple'],
   ['Blast', 'B', 'Blaster'],
@@ -25,7 +25,7 @@ const controls = [
 function PlayGuide() {
   return <section className="scout-guide" aria-labelledby="guide-title">
     <h3 id="guide-title">How to play</h3>
-    <p>On a phone or tablet, turn sideways. Hold an arrow with one finger and tap jump or swing with another.</p>
+    <p>On a phone or tablet, turn sideways. Hold left or right and tap Jump or Sword. Your sword aims up or down at nearby enemies when a forward swing would miss.</p>
     <table aria-labelledby="guide-title">
       <thead><tr><th>Action</th><th>Keyboard</th><th>Touch</th></tr></thead>
       <tbody>{controls.map(([action, keys, touch]) =>

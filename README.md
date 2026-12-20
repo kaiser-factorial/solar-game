@@ -8,9 +8,9 @@ The [original design](PLAN.md) and [Christmas release direction](moon-shard-chri
 
 Choose **Play as guest**, pick a suit and select **Blast Off**. Open **Worlds** to land on the Moon. Beat its boss to reach Earth. From there, visit Venus and Mercury or head toward Mars, Jupiter and the outer worlds. Look for glints along the way. Check the journal for clues about places worth revisiting.
 
-- **Phone or tablet** — Tap the ⛶ button for fullscreen where supported. You can exit from Pause. Turn sideways to play. Hold a direction while tapping jump or swinging the sword. The door button lights up with Fly, Enter or Exit. The map's Settings menu includes a guide to the icons.
+- **Phone or tablet** — Tap the ⛶ button for fullscreen where supported. You can exit from Pause. Turn sideways to play. Hold left or right and tap Jump or Sword. When a forward swing would miss, touch controls help aim at enemies above or below you. The door button lights up with Fly, Enter or Exit. The map's Settings menu includes a guide to the icons.
 - **Keyboard** — Move and aim with arrows or WASD. Space jumps. Up and W also jump. Swing with X or J, use E near a door or rocket and fire with B after finding the Spaceblaster. F eats a snack. I opens the bag, L opens the journal, Esc pauses and M toggles sound.
-- **Progress** — Each guest has a slot in this browser on this site. Use Switch player in Settings to return to the lobby. Choose New player for a separate scout. Export a copy before changing browsers or sites. Import creates a new guest. Old local saves are backed up during migration. The default build has no online sign-in or cloud sync.
+- **Progress** — Blast Off saves a new guest in this browser on this site. Back cancels a draft. Use Continue to return to a scout and Save files for manual backups. Use Switch player in Settings to return to the lobby. Choose New player for a separate scout. Export a copy before changing browsers or sites. Import creates a new guest. Old local saves are backed up during migration. The default build has no online sign-in or cloud sync.
 
 ## Build and test
 

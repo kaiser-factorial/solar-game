@@ -23,13 +23,13 @@ export class CharacterCreatorScene extends Phaser.Scene {
     super('CharacterCreator');
   }
 
-  create(): void {
+  create({ guestName }: { guestName?: string } = {}): void {
     this.game.events.emit('ss-scene', 'creator');
     sprinkleStars(this);
-    this.ch = state.character ? { ...state.character } : { ...DEFAULT_CHARACTER };
+    this.ch = !guestName && state.character ? { ...state.character } : { ...DEFAULT_CHARACTER };
 
     txt(this, 480, 60, 'Make your scout!', 36, '#ffe08a');
-    txt(this, 250, 120, `Scout ${state.playerName}`, 20, '#9fb0d8');
+    txt(this, 250, 120, `Scout ${guestName ?? state.playerName}`, 20, '#9fb0d8');
     this.preview = this.add.image(250, 300, ensurePlayerTexture(this, this.ch)).setScale(4.5);
     this.tweens.add({ targets: this.preview, y: 292, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.inOut' });
 
@@ -41,7 +41,9 @@ export class CharacterCreatorScene extends Phaser.Scene {
       for (const slot of SLOTS) this.ch[slot] = Math.floor(Math.random() * OPTION_COUNT);
       this.refresh();
     };
-    const onDone = () => this.done();
+    const onBack = () => this.scene.start('SignIn');
+    const onDone = () => this.done(guestName);
+    this.game.events.on('ss-creator-back', onBack);
 
     this.game.events.on('ss-creator-cycle', onCycle);
     this.game.events.on('ss-creator-randomize', onRandomize);
@@ -50,6 +52,7 @@ export class CharacterCreatorScene extends Phaser.Scene {
       this.game.events.off('ss-creator-cycle', onCycle);
       this.game.events.off('ss-creator-randomize', onRandomize);
       this.game.events.off('ss-creator-done', onDone);
+      this.game.events.off('ss-creator-back', onBack);
     });
 
     this.sync();
@@ -64,10 +67,19 @@ export class CharacterCreatorScene extends Phaser.Scene {
     this.sync();
   }
 
-  private done(): void {
-    state.character = { ...this.ch };
-    state.touch();
-    state.flush();
+  private done(guestName?: string): void {
+    if (guestName) {
+      try {
+        state.startGuest(guestName, { ...this.ch });
+      } catch {
+        this.scene.start('SignIn', { unsaved: { name: guestName, character: { ...this.ch } } });
+        return;
+      }
+    } else {
+      state.character = { ...this.ch };
+      state.touch();
+      state.flush();
+    }
     this.scene.start('StarMap');
   }
 }

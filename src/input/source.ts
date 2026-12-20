@@ -76,7 +76,7 @@ export class VisitInput implements InputSource {
     event.preventDefault();
     if (event.repeat || this.keys.has(event.code)) return;
     this.keys.set(event.code, control);
-    // Up/W both aim and jump. The touch up arrow is aim-only.
+    // Up/W both aim and jump. Touch has a dedicated jump button.
     this.enqueue(control === 'up' ? 'jump' : control);
   };
 
@@ -132,6 +132,7 @@ export class VisitInput implements InputSource {
   }
 
   sample(tick: number): InputFrame {
+    const tappedAttack = this.taps.has('attack');
     const held = new Set(this.keys.values());
     for (const { control } of this.pointers.values()) held.add(control);
     if (tick !== this.lastTick) {
@@ -142,9 +143,11 @@ export class VisitInput implements InputSource {
     const aimY = Number(held.has('down')) - Number(held.has('up'));
     const presses: Action[] = [];
     const ui: UICommand[] = [];
+    let assistAim = false;
     if (tick !== this.lastTick) {
       this.lastTick = tick;
-      for (const { control } of this.queue) {
+      for (const { control, pointer } of this.queue) {
+        if (control === 'attack' && !aimY && (pointer || tappedAttack)) assistAim = true;
         switch (control) {
           case 'inventory': case 'journal': case 'toggleSound': case 'pause':
             ui.push(control);
@@ -155,6 +158,6 @@ export class VisitInput implements InputSource {
       }
       this.queue = [];
     }
-    return { moveX, aimX: moveX, aimY, presses, ui };
+    return { moveX, aimX: moveX, aimY, presses, ui, ...(assistAim && { assistAim }) };
   }
 }

@@ -5,6 +5,8 @@ import type { InputIntent } from '../input/types';
 export type Action = 'jump' | 'attack' | 'interact' | 'blast' | 'eat';
 export type UICommand = 'inventory' | 'journal' | 'pause' | 'toggleSound';
 export type InputFrame = Readonly<Pick<InputIntent, 'moveX' | 'aimX' | 'aimY'> & {
+  /** Allow this swing to target a vertical enemy if a forward swing would miss. */
+  assistAim?: boolean;
   presses: readonly Action[];
   ui: readonly UICommand[];
 }>;

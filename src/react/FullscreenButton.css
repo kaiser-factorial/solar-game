@@ -11,7 +11,7 @@
 
 #ss-lobby #ss-display { display: flex; justify-content: center; }
 #ss-lobby #ss-display:not(:empty) { margin-bottom: 12px; }
-#ss-lobby .ss-fullscreen, .ss-creator-display .ss-fullscreen {
+#ss-lobby .ss-fullscreen, .ss-creator-display button {
   width: auto;
   border: 2px solid #72f6d4;
   border-radius: 9px;
@@ -25,6 +25,14 @@
   z-index: 3;
   top: max(6px, env(safe-area-inset-top));
   right: max(8px, env(safe-area-inset-right));
+}
+.ss-creator-display .ss-creator-back {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  min-height: 48px;
+  padding-inline: 10px;
+  touch-action: manipulation;
 }
 .ss-creator-display button:focus-visible { outline: 3px solid #ffe08a; }
 .ss-creator-display .ss-fullscreen span { display: none; }

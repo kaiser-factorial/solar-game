@@ -37,7 +37,7 @@ await runCase(site, 'fullscreen, map controls, settings, rotation, pause and den
     await page.waitForFunction(() => {
       const targets = [...document.querySelectorAll('.ss-creator button,.ss-creator-display button')];
       const rects = targets.map(button => button.getBoundingClientRect());
-      return innerWidth === 568 && innerHeight === 255 && rects.length === 15 && rects.every((r, index) =>
+      return innerWidth === 568 && innerHeight === 255 && rects.length === 16 && rects.every((r, index) =>
         r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
         && r.width >= 48 && r.height >= 48
         && rects.slice(index + 1).every(other => other.left >= r.right || other.right <= r.left
@@ -101,4 +101,37 @@ await runCase(site, 'fullscreen, map controls, settings, rotation, pause and den
     assert.equal(await page.$('.ss-fullscreen'), null);
     await tap('dialog[open] button::-p-text(Resume)');
     await page.waitForSelector('[data-control="jump"]');
+  });
+
+await runCase(site, 'Back cancels drafts, Continue resumes a real scout, backups live under Save files',
+  { width: 800, height: 360, isMobile: true, isLandscape: true, hasTouch: true }, async page => {
+    const tap = async selector => (await page.waitForSelector(selector, { visible: true })).tap();
+    const saves = () => page.evaluate(() => Object.fromEntries(Object.entries(localStorage)
+      .filter(([key]) => key.startsWith('moon-shard:'))));
+    const initial = await saves();
+    assert.equal(await page.$('#ss-import,#ss-continue'), null);
+    await tap('#ss-guest');
+    await tap('.ss-creator-back');
+    await page.waitForSelector('#ss-guest');
+    assert.deepEqual(await saves(), initial);
+    await page.type('#ss-name', 'Rye');
+    await tap('#ss-guest');
+    await tap('button::-p-text(BLAST OFF)');
+    await page.waitForSelector('.fb-tools');
+    await page.reload();
+    await page.waitForSelector('#ss-continue');
+    const before = await saves();
+    assert.equal(Object.keys(before).filter(k => k.startsWith('moon-shard:v2:guest:')).length, 1);
+    await tap('#ss-files');
+    assert.ok(await page.$('#ss-import') && await page.$('#ss-export'));
+    await tap('#ss-back');
+    await tap('#ss-new');
+    await tap('#ss-new-yes');
+    await tap('#ss-guest');
+    await tap('.ss-creator-back');
+    await page.waitForSelector('#ss-continue');
+    assert.equal(await page.$eval('.ss-welcome-name', el => el.textContent), 'Rye');
+    assert.deepEqual(await saves(), before);
+    await tap('#ss-continue');
+    await page.waitForSelector('.fb-tools');
   });

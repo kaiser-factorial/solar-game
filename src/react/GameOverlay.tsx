@@ -13,6 +13,7 @@ import {
 } from 'puxel';
 import { state } from '../systems/save';
 import { getScene, subscribeScene } from './sceneStore';
+import { useTouchLayout } from './useTouchLayout';
 import { FieldBook } from './FieldBook';
 import { FullscreenButton } from './FullscreenButton';
 import { SettingsPanel } from './SettingsPanel';
@@ -36,6 +37,7 @@ let celebrationSeq = 0;
 export function GameOverlay({ game }: { game: Phaser.Game }) {
   // useSyncExternalStore (not useState+useEffect) because 'ss-scene' can fire
   // before a React effect would have subscribed — see sceneStore.ts.
+  const touch = useTouchLayout();
   const scene = useSyncExternalStore(subscribeScene, getScene);
   const lobbyDisplay = scene === 'signin' && document.getElementById('ss-display');
   const [hearts, setHearts] = useState(() => ({ ...state.save.hearts }));
@@ -100,8 +102,8 @@ export function GameOverlay({ game }: { game: Phaser.Game }) {
           </div>
         )}
         {(scene === 'starmap' || scene === 'planet' || scene === 'room') &&
-          <FieldBook key={scene} game={game} place={scene} />}
-        {scene === 'planet' && !navigator.maxTouchPoints && !window.matchMedia('(any-pointer: coarse)').matches && (
+          <FieldBook key={scene} game={game} place={scene} touch={touch} />}
+        {scene === 'planet' && !touch && (
           <div
             style={{
               position: 'absolute',
@@ -167,7 +169,10 @@ export function GameOverlay({ game }: { game: Phaser.Game }) {
         {lobbyDisplay && createPortal(<FullscreenButton />, lobbyDisplay)}
         {scene === 'creator' && <CharacterCreatorPanel game={game} />}
         {scene === 'creator' && createPortal(
-          <div className="ss-creator-display"><FullscreenButton /></div>, document.body
+          <div className="ss-creator-display">
+            <button type="button" className="ss-creator-back" onClick={() => game.events.emit('ss-creator-back')}>← Back</button>
+            <FullscreenButton />
+          </div>, document.body
         )}
         {celebration && (
           <GlobalAnimation

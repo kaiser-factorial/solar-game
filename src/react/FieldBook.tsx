@@ -17,7 +17,6 @@ import './fieldBook.css';
 type Panel = 'worlds' | Exclude<UICommand, 'toggleSound'>;
 type Place = 'starmap' | 'planet' | 'room';
 const titles = { worlds: 'Choose a world', inventory: 'Your bag', journal: 'Explorer’s journal', pause: 'Game paused' };
-const touch = () => navigator.maxTouchPoints > 0 || window.matchMedia('(any-pointer: coarse)').matches;
 
 function Globe({ id }: { id: string }) {
   const color = PLANETS[id].palette.accent;
@@ -138,13 +137,13 @@ function DismissButton({ close, children }: { close: () => void; children: strin
   >{children}</button>;
 }
 
-export function FieldBook({ game, place }: { game: Phaser.Game; place: Place }) {
+export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Place; touch: boolean }) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [portrait, setPortrait] = useState(() => innerHeight > innerWidth);
   const [, refresh] = useReducer(n => n + 1, 0);
   const dialog = useRef<HTMLDialogElement>(null);
   const playing = place !== 'starmap';
-  const rotate = playing && portrait && touch();
+  const rotate = playing && portrait && touch;
   const frozen = !!panel || rotate;
 
   useEffect(() => {
@@ -202,7 +201,7 @@ export function FieldBook({ game, place }: { game: Phaser.Game; place: Place }) 
   }, [frozen, rotate, playing]);
 
   return <>
-    {playing && <TouchControls game={game} place={place} disabled={frozen} />}
+    {playing && touch && <TouchControls game={game} place={place} disabled={frozen} />}
     {createPortal(<div className="field-book">
       {state.saveFailed && !frozen && <div className="fb-warning" data-save-warning role="alert">
         Couldn't save. Check storage and other tabs.

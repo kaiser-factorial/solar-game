@@ -7,25 +7,15 @@ import { opensDialog, type Control } from '../input/source';
 import { state } from '../systems/save';
 import './TouchControls.css';
 
-const coarse = '(any-pointer: coarse)';
-function hasTouch() {
-  return navigator.maxTouchPoints > 0 || window.matchMedia(coarse).matches;
-}
-function subscribeTouch(notify: () => void) {
-  const media = window.matchMedia(coarse);
-  media.addEventListener('change', notify);
-  return () => media.removeEventListener('change', notify);
-}
 const onProgress = (notify: () => void) => state.onChange(notify);
 const hasBlaster = () => state.hasBlaster();
 
 // Small two-tone silhouettes stay distinct even without the button colors.
 const arrow = 'M9 3h6v4h4v4h3v4h-7v6H9v-6H2v-4h3V7h4Z';
-const buttons: Record<Control, [label: string, shape: string]> = {
+type TouchControl = Exclude<Control, 'up' | 'down'>;
+const buttons: Record<TouchControl, [label: string, shape: string]> = {
   left: ['Move left', arrow],
   right: ['Move right', arrow],
-  up: ['Aim up', arrow],
-  down: ['Aim down', arrow],
   jump: ['Jump', 'M10 2h4v3h3v3h3v4h-6v5h-4v-5H4V8h3V5h3ZM4 19h16v3H4Z'],
   attack: ['Attack', 'M16 2h6v6l-9 9-6-6Zm-12 8 10 10-2 2-4-4-4 4-2-2 4-4-4-4Z'],
   interact: ['Interact', 'M4 2h14v6h-3V5H7v14h8v-3h3v6H4Zm12 6 6 4-6 4v-2H9v-4h7Z'],
@@ -45,7 +35,6 @@ interface Props {
 
 /** This layer uses viewport pixels, independent of Phaser's FIT transform. */
 export function TouchControls({ game, place, disabled = false }: Props) {
-  const touch = useSyncExternalStore(subscribeTouch, hasTouch);
   const subscribeHint = useCallback((notify: () => void) => {
     game.events.on('ss-action-hint', notify);
     return () => { game.events.off('ss-action-hint', notify); };
@@ -56,9 +45,9 @@ export function TouchControls({ game, place, disabled = false }: Props) {
   useEffect(() => {
     if (disabled) getActiveInput(game)?.reset('menu');
   }, [game, disabled]);
-  if (!touch || disabled) return null;
+  if (disabled) return null;
 
-  function button(control: Control) {
+  function button(control: TouchControl) {
     const [label, shape] = buttons[control];
     const target = hint === 'Jump' ? 'jump' : hint === 'Sword' ? 'attack' : hint === 'Blast' ? 'blast' : 'interact';
     const caption = target === control && hint ? hint : undefined;
@@ -96,7 +85,7 @@ export function TouchControls({ game, place, disabled = false }: Props) {
   return createPortal(
     <div data-touch-controls="" role="group" aria-label="Scout controls">
       <div className="ss-pad">
-        {button('up')}{button('left')}{button('right')}{button('down')}
+        {button('left')}{button('right')}
       </div>
       <div className="ss-actions">
         <div>{button('eat')}{equipped && button('blast')}{button('interact')}</div>
