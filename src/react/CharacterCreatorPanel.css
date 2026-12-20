@@ -114,3 +114,18 @@
   }
   .ss-launch button { width: min(100%, 205px); padding-inline: 4px; }
 }
+
+/* A short landscape canvas leaves wide margins. Center the preview in the
+   left third and use the remaining viewport for two full-size control columns. */
+@media (min-width: 551px) and (max-height: 335px) {
+  /* The preview sits at x=250 of 960, about 24% left of the canvas center. */
+  #game:has(.ss-creator) > canvas { translate: calc(24% - 33vw) 0; }
+  .ss-creator {
+    left: 31vw;
+    right: max(10px, env(safe-area-inset-right));
+    top: calc(50% + 20px);
+    --gap: 4px;
+  }
+  .ss-launch { margin-top: 6px; }
+  .ss-launch button { padding-inline: 8px; }
+}
