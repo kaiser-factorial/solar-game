@@ -1,0 +1,10 @@
+@media (prefers-reduced-motion: no-preference) {
+  .signal-map .signal-twinkle {
+    animation: signal-twinkle 2.8s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes signal-twinkle {
+  from { opacity: 0.58; }
+  to { opacity: 1; }
+}
