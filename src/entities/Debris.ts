@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { addHostileTrail } from './HostileShot';
 
 /** Which way a debris chunk travels — see DebrisDef.direction. */
 export type DebrisDirection = 'fall' | 'horizontal';
@@ -6,9 +7,8 @@ export type DebrisDirection = 'fall' | 'horizontal';
 /**
  * Hazard chunk — no gravity (predictable travel speed). 'fall' rains straight
  * down with a little sideways wobble; 'horizontal' flies flat across the
- * screen from the edge it spawned at. The texture key defaults to 'debris'
- * (white → tinted per planet) but callers can pass a full-color key like
- * 'flame' that should NOT be tinted.
+ * screen from the edge it spawned at. Both the spiked hazard and the dropper's
+ * flame keep their own colors on every planet.
  *
  * Adding a body to an Arcade physics group resets its velocity/gravity to the
  * group defaults, so the caller must add() the debris to its group FIRST and
@@ -25,7 +25,7 @@ export class Debris extends Phaser.Physics.Arcade.Sprite {
     y: number,
     speed: number,
     damage: number,
-    tint: number | null,
+    _tint: number | null, // Kept for existing planet spawners.
     texture = 'debris',
     direction: DebrisDirection = 'fall'
   ) {
@@ -35,11 +35,11 @@ export class Debris extends Phaser.Physics.Arcade.Sprite {
     this.damage = damage;
     this.direction = direction;
     this.speed = speed;
-    if (tint !== null) this.setTint(tint);
+    if (texture === 'debris') addHostileTrail(this);
     this.setDepth(6);
   }
 
-  /** Apply gravity/velocity/spin. Call AFTER adding to a physics group. */
+  /** Apply gravity and velocity. Call AFTER adding to a physics group. */
   launch(): this {
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
@@ -50,7 +50,6 @@ export class Debris extends Phaser.Physics.Arcade.Sprite {
       this.setFlipX(this.speed < 0);
     } else {
       body.setVelocity((Math.random() - 0.5) * 40, this.speed);
-      this.scene.tweens.add({ targets: this, angle: 360, duration: 700 + Math.random() * 400, repeat: -1 });
     }
     return this;
   }

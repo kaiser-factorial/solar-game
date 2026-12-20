@@ -319,22 +319,55 @@ export function makeCoreTextures(scene: Phaser.Scene): void {
   g.fillCircle(14, 30, 5);
   gen('rocket', 28, 62);
 
-  // debris chunk (white → tinted per planet; doubles as the boss's thrown rock)
-  g.fillStyle(0xffffff);
-  g.fillPoints(
-    [
-      { x: 9, y: 0 },
-      { x: 18, y: 4 },
-      { x: 20, y: 13 },
-      { x: 12, y: 20 },
-      { x: 3, y: 16 },
-      { x: 0, y: 7 },
-    ],
-    true
-  );
-  g.fillStyle(0x000000, 0.22);
-  g.fillTriangle(9, 0, 20, 13, 12, 20);
+  // Spiked meteor. Mirror ten columns for a precise 20×20 silhouette. The pale
+  // rim stands out against space and the charcoal face against bright terrain.
+  const hazardInk: Record<string, number> = {
+    o: 0xfff3cd, r: 0xff3b43, s: 0xb81b3a, x: 0x1b1024, w: 0xffffff,
+  };
+  [
+    '.........o',
+    '........oo',
+    '..oo...oor',
+    '..ooo.oorr',
+    '..ooroorrs',
+    '...orrsxxx',
+    '...orsxxxx',
+    '..oorxxxxx',
+    '.oorxwwxxx',
+    'oorrxwwwwx',
+    'oorrxxwwwx',
+    '.oorxxxxxx',
+    '..oorsxxxx',
+    '...orsxxxx',
+    '...orrsxxx',
+    '..ooroorrs',
+    '..ooo.oorr',
+    '..oo...oor',
+    '........oo',
+    '.........o',
+  ].forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] === '.') continue;
+      g.fillStyle(hazardInk[row[x]]);
+      g.fillRect(x, y, 1, 1);
+      g.fillRect(19 - x, y, 1, 1);
+    }
+  });
   gen('debris', 20, 20);
+
+  // Broken, dark-edged speed lines. Their right end follows the meteor.
+  g.fillStyle(0x1b1024);
+  g.fillRect(5, 0, 13, 4);
+  g.fillRect(0, 5, 4, 4);
+  g.fillRect(6, 5, 12, 4);
+  g.fillRect(10, 9, 8, 4);
+  g.fillStyle(0xff3b43);
+  g.fillRect(6, 1, 12, 2);
+  g.fillRect(11, 10, 7, 2);
+  g.fillStyle(0xfff3cd);
+  g.fillRect(1, 6, 2, 2);
+  g.fillRect(7, 6, 11, 2);
+  gen('debris-trail', 18, 13);
 
   g.destroy();
 }
