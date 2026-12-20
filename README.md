@@ -1,38 +1,35 @@
 # Moon Shard 🌙
 
-A space-exploration game designed and named by two excellent nephews (and
-their aunt). Explore the planets, collect treasure, fight monsters, beat each
-world's boss to win its **shard** — and one day, jump to another solar system
-for the hardest boss of all.
+A space exploration game designed and named by two nephews and their aunt. Collect treasure, fight monsters and earn a shard from each world's boss.
 
-Live here: https://kaiser-factorial.github.io/solar-game/
+The [original design](PLAN.md) and [Christmas release direction](moon-shard-christmas-plan%20%281%29/CHRISTMAS_RELEASE.md) describe the game. The Christmas candidate supports one local scout at a time. The [published game](https://kaiser-factorial.github.io/solar-game/) is a separate build.
 
-Full design + roadmap: [PLAN.md](PLAN.md)
+## Start a local adventure
 
-## Play
+Choose **Play as guest**, pick a suit and select **Blast Off**. Open **Worlds** to land on the Moon. Beat its boss to reach Earth. From there, visit Venus and Mercury or head toward Mars, Jupiter and the outer worlds. Look for glints along the way. Check the journal for clues about places worth revisiting.
 
-- **Move/Aim** — arrows or WASD · **Jump** — space (stomp lil monsters!) · **Attack** — X or J
-  while holding a direction
-- **B** — fire the **Spaceblaster** (once you've found it on Jupiter)
-- **E** — use (fly home at your rocket) · **F** — eat food · **I** — bag · **M** — sound on/off
-- Beat a planet's boss → earn its shard **+1 heart**, and unlock the next world.
-  The map **branches at Earth**: go inward underground (Venus → Mercury) or
-  outward along the main spine (Mars → Jupiter → … → Pluto).
-- Sign in with just a **name + 4-digit PIN** to keep progress across computers,
-  or play as guest (saves on this computer).
+- **Phone or tablet** — Turn sideways to play. Hold a direction while tapping jump or swinging the sword. The door button lights up with Fly, Enter or Exit. The map's Settings menu includes a guide to the icons.
+- **Keyboard** — Move and aim with arrows or WASD. Space jumps. Up and W also jump. Swing with X or J, use E near a door or rocket and fire with B after finding the Spaceblaster. F eats a snack. I opens the bag, L opens the journal, Esc pauses and M toggles sound.
+- **Progress** — Each guest has a slot in this browser on this site. Use Switch player in Settings to return to the lobby. Choose New player for a separate scout. Export a copy before changing browsers or sites. Import creates a new guest. Old local saves are backed up during migration. The default build has no online sign-in or cloud sync.
 
-## Develop
+## Build and test
 
-```bash
-npm install
-npm run dev        # local game at http://localhost:5173
-npm run build      # type-check + production build to dist/
-node scripts/playtest.mjs /tmp   # automated browser playtest w/ screenshots
+Use Node 22 and the lockfile. The workstation's `dev` launcher reports the local URL after a successful HTTP response.
+
+```sh
+npm ci
+npm test
+npm run build
+dev start --detach --json --yes
 ```
 
-Deploys to GitHub Pages automatically on push to `main`.
+For browser tests, follow the [offline test guide](scripts/offline/README.md) to serve a clean static build. `npm run test:offline` uses disposable profiles and an installed Chromium browser. `node scripts/authtest.mjs` now runs in-memory regressions only. These tests cannot establish cloud or production readiness.
 
-## Status (as of 2026-07-05)
+Keep changes on review branches. Pushing to `main` can replace the live GitHub Pages game.
+
+## Historical release notes from July 5, 2026
+
+These notes describe earlier versions. The local setup and controls above apply to the Christmas candidate.
 
 ### Latest round — feedback batch + a shipped freeze fix
 
@@ -70,12 +67,7 @@ character creator, star map with animated orbits + greyed-out locked planets,
 hearts/shards HUD, seeded terrain, stomp attack, bespoke per-boss art for all
 8 bosses with wake/enrage effects, composed 8-bit music + SFX (a distinct
 chiptune per planet), name+PIN auth via Supabase ("catchall" project — table
-setup + RLS done). **Name+PIN sign-in is fully working** — verified directly
-against the live project (`node scripts/authtest.mjs`): sign-up, sign-in, and
-the save round-trip all succeed with a real session. (An earlier note here said
-"Confirm email" might still be blocking this — that's now confirmed stale,
-whether because it was already off or got flipped along the way; either way, it
-works.)
+setup + RLS done). That release used a live authentication check. The current test entry point is offline.
 
 ### "Who's playing?" — the boot flow now offers Continue vs. New player
 

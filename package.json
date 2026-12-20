@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test:offline": "node scripts/offline/run.mjs"
+    "test": "node --test scripts/input/visit.test.cjs scripts/profiles.test.cjs scripts/expedition.test.mjs scripts/offline/auth-guard.test.mjs && node scripts/rooms.check.mjs && node scripts/offline/config.test.mjs",
+    "test:offline": "node scripts/offline/run.mjs && node scripts/offline/save-recovery.mjs && node scripts/offline/exploration.mjs && node scripts/offline/touch.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

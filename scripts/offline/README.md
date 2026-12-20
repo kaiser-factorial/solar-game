@@ -8,7 +8,7 @@ In one terminal at the repo root, use an unused loopback port and a disposable s
 (
   set -eu
   npm_config_update_notifier=false npm ci --offline --no-audit --no-fund
-  node scripts/offline/config.test.mjs
+  npm test
   qa=$(mktemp -d)
   echo "Temporary QA directory is $qa"
   env -i HOME="$HOME" PATH="$PATH" TMPDIR="$qa" npm_config_offline=true npm_config_update_notifier=false \
@@ -34,7 +34,16 @@ npm_config_offline=true npm_config_update_notifier=false MOON_QA_URL=http://loca
 
 Set `MOON_CHROME` to an absolute executable path if auto-detection misses your browser. For a restricted Mac environment with Chrome Headless Shell, `MOON_SINGLE_PROCESS=1` enables the single-process software rendering fallback. Reserve it for the trusted local build. Stop the foreground launcher with Ctrl-C and discard only the temporary directory it printed.
 
-The runner expects three passes. Desktop and emulated landscape phone each create a guest, change the suit, launch, reload and land to verify the selected sprite. A separate disposable profile loads the synthetic v1 save. Two Earth-to-Moon trips cover a sleeping boss and a live, sealed arena, listener teardown, a cleared arena and continued frames. The runner stages the long walk and return to the rocket using the Phaser debug handle. It uses real map clicks and keyboard movement across the arena threshold. The phone case tests touch menus, with physical multitouch still requiring separate playtesting.
+The browser run expects eight passing cases.
+
+| Script | Cases | Coverage and limits |
+|---|---:|---|
+| `run.mjs` | 3 | Desktop and touch guest creation, suit selection, reload and landing. A separate synthetic v1 scout revisits Earth and the Moon. The test stages the long walks to the arena and rocket. Real controls cross the encounter threshold. |
+| `save-recovery.mjs` | 2 | Reject a write to a disposable profile during a Jupiter weapon or Moon treasure pickup. Check that the pickup remains, restore storage, collect once and reload. Positions are staged. |
+| `exploration.mjs` | 2 | Revisit a stone, swing at a gate, climb both rooms with real input, open the journal, check the sleeping planet, leave and return after reload. The phone case uses three concurrent contacts and a synthetic Spaceblaster. The approach to each door is staged. |
+| `touch.mjs` | 1 | At 568 × 320, simulate a visibility change while moving and again in the journal. Check reach, facing and touch captions on both sides of a chamber visit. |
+
+Run `npm test` separately for input, migration, guest and account isolation, visit ownership, terrain, room definitions and build configuration. The auth guard repeats selected profile cases in an isolated process with a simulated SDK. The historical `scripts/authtest.mjs` command now runs that guard with no live mode. Passing these checks does not verify a backend. Test app suspension, multitouch, rotation, system gestures, cutouts and sound separately on physical phones and tablets.
 
 Only static same-origin resources are allowed. The runner rejects online sign-in, non-loopback URLs, unexpected network activity and page errors. It does not start servers, submit credentials or use an existing browser profile.
 
