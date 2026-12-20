@@ -14,6 +14,7 @@ import { setSettingsOpen } from './settingsStore';
 import { storyFor, title, type StoryId } from '../systems/story';
 import { BookLink, StoryBook, StoryRadio } from './Story';
 import { FoodIcon } from './FoodIcon';
+import { CompactStarMap, Globe } from './CompactStarMap';
 import { TouchControls } from './TouchControls';
 import { FullscreenButton } from './FullscreenButton';
 import './fieldBook.css';
@@ -55,22 +56,6 @@ function PauseTabs({ active, select }: { active: PauseTab; select: (id: PauseTab
       </PanelButton>
     ))}
   </div>;
-}
-
-function Globe({ id }: { id: string }) {
-  const color = PLANETS[id].palette.accent;
-  return (
-    <svg aria-hidden="true" width="40" height="40" viewBox="0 0 20 20" shapeRendering="crispEdges">
-      <path fill={color} d="M7 2h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H7v-1H5v-2H3v-2H2V7h1V5h2V3h2z" />
-      <path opacity=".35" fill="#080d25" d="M15 5h2v2h1v6h-1v2h-2v2h-2v1H7v-1H5v-2h6v-2h3V9h1z"/>
-      <path opacity=".6" fill="white" d="M6 4h5v1H8v1H6v2H4V6h2z"/>
-      {id === 'saturn' || id === 'uranus'
-        ? <path fill="none" stroke={color} strokeWidth="1.5" d="M3 10C-8 19 26 8 17 8"/>
-        : id === 'jupiter' || id === 'neptune'
-          ? <path fill="#432459" opacity=".5" d="M2 8h16v2H2zM3 12h11v1H3z"/>
-          : <path fill="#080d25" opacity=".28" d="M5 10h3v3H5zM11 6h2v2h-2zM10 12h1v1h-1z"/>}
-    </svg>
-  );
 }
 
 function Destinations({ land }: { land: (world: string) => void }) {
@@ -224,6 +209,7 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
   // Keep the journal on the same world during a detour to the bag.
   const [page, setPage] = useState(() => Math.max(0, PLAYABLE.indexOf(state.save.currentPlanet)));
   const [portrait, setPortrait] = useState(() => innerHeight > innerWidth);
+  const [compact, setCompact] = useState(() => innerWidth < 900 || innerHeight < 510);
   const [, refresh] = useReducer(n => n + 1, 0);
   const dialog = useRef<HTMLDialogElement>(null);
   const playing = place !== 'starmap';
@@ -262,7 +248,10 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
   }, [panel]);
 
   useEffect(() => {
-    const resize = () => setPortrait(innerHeight > innerWidth);
+    const resize = () => {
+      setPortrait(innerHeight > innerWidth);
+      setCompact(innerWidth < 900 || innerHeight < 510);
+    };
     window.addEventListener('resize', resize);
     const show = (next: Panel) => setPanel(next);
     game.events.on('ss-panel', show);
@@ -331,6 +320,8 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
           <path d="M5 4h5v16H5Zm9 0h5v16h-5Z"/>
         </svg>
       </button>}
+      {!playing && compact && <CompactStarMap portrait={portrait} hint={book.hint}
+        land={id => game.events.emit('ss-travel', id)} />}
       {!playing && !panel && <nav className="fb-tools" aria-label="Star map">
         <button onClick={() => setPanel('worlds')}>Worlds</button>
         <button onClick={() => setPanel('journal')}>Journal</button>
