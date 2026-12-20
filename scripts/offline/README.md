@@ -34,7 +34,7 @@ npm_config_offline=true npm_config_update_notifier=false MOON_QA_URL=http://loca
 
 Set `MOON_CHROME` to an absolute executable path if auto-detection misses your browser. For a restricted Mac environment with Chrome Headless Shell, `MOON_SINGLE_PROCESS=1` enables the single-process software rendering fallback. Reserve it for the trusted local build. Stop the foreground launcher with Ctrl-C and discard only the temporary directory it printed.
 
-The browser run expects eight passing cases.
+The browser run expects nine passing cases in a Chromium browser with the Fullscreen API enabled.
 
 | Script | Cases | Coverage and limits |
 |---|---:|---|
@@ -42,6 +42,7 @@ The browser run expects eight passing cases.
 | `save-recovery.mjs` | 2 | Reject a write to a disposable profile during a Jupiter weapon or Moon treasure pickup. Check that the pickup remains, restore storage, collect once and reload. Positions are staged. |
 | `exploration.mjs` | 2 | Revisit a stone, swing at a gate, climb both rooms with real input, open the journal, check the sleeping planet, leave and return after reload. The phone case uses three concurrent contacts and a synthetic Spaceblaster. The approach to each door is staged. |
 | `touch.mjs` | 1 | At 568 × 320, simulate a visibility change while moving and again in the journal. Check reach, facing and touch captions on both sides of a chamber visit. |
+| `display.mjs` | 1 | Enter fullscreen on the document root, check the creator and map controls at 320 × 568, test Settings and sound, turn to landscape, simulate a rejected request and resume. Verify that an unsupported device can play without the button. |
 
 Run `npm test` separately for input, migration, guest and account isolation, visit ownership, terrain, room definitions and build configuration. The auth guard repeats selected profile cases in an isolated process with a simulated SDK. The historical `scripts/authtest.mjs` command now runs that guard with no live mode. Passing these checks does not verify a backend. Test app suspension, multitouch, rotation, system gestures, cutouts and sound separately on physical phones and tablets.
 
