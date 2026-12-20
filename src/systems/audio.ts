@@ -16,7 +16,12 @@ export type SfxName =
   | 'orb'
   | 'click'
   | 'boss'
-  | 'denied';
+  | 'denied'
+  | 'knock'
+  | 'boot'
+  | 'ting'
+  | 'giggle'
+  | 'duet';
 
 export type TrackName = 'moon' | 'mars' | 'earth' | 'jupiter' | 'saturn' | 'uranus' | 'neptune' | 'pluto' | 'venus' | 'mercury' | 'map' | 'boss-rumble' | 'boss-tempest' | 'boss-frost' | 'boss-solar';
 
@@ -94,6 +99,8 @@ const MARS: TrackDef = {
   ],
   hat: Array.from({ length: 16 }, (_, i) => i),
 };
+
+export const marsBeatMs = 60_000 / MARS.bpm;
 
 // EARTH — hopeful G-major pentatonic, brighter/more energetic than Moon,
 // bouncy without Mars's martial urgency.
@@ -581,6 +588,7 @@ class ChipAudio {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private musicBus!: GainNode;
+  private effects: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
 
   private desired: TrackName | null = null;
@@ -595,7 +603,12 @@ class ChipAudio {
   toggle(): boolean {
     state.save.settings.sound = this.enabled ? 'off' : 'on';
     state.touch();
-    if (!this.enabled) this.stopLoop();
+    if (!this.enabled && this.effects && this.ctx) {
+      // Silence already scheduled notes too. A new bus on unmute keeps the
+      // tail of an old phrase from coming back with the next sound.
+      this.effects.gain.setTargetAtTime(0, this.ctx.currentTime, 0.005);
+      this.effects = null;
+    }
     this.sync();
     return this.enabled;
   }
@@ -630,7 +643,8 @@ class ChipAudio {
     type: OscillatorType,
     vol: number,
     dest: AudioNode,
-    slideTo?: number
+    slideTo?: number,
+    struck = false
   ): void {
     const ctx = this.ctx!;
     const osc = ctx.createOscillator();
@@ -639,9 +653,14 @@ class ChipAudio {
     if (slideTo !== undefined) osc.frequency.linearRampToValueAtTime(slideTo, when + dur);
     const g = ctx.createGain();
     g.gain.setValueAtTime(0, when);
-    g.gain.linearRampToValueAtTime(vol, when + 0.012);
-    g.gain.setValueAtTime(vol, when + dur * 0.55);
-    g.gain.linearRampToValueAtTime(0.0001, when + dur);
+    if (struck) {
+      g.gain.linearRampToValueAtTime(vol, when + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    } else {
+      g.gain.linearRampToValueAtTime(vol, when + 0.012);
+      g.gain.setValueAtTime(vol, when + dur * 0.55);
+      g.gain.linearRampToValueAtTime(0.0001, when + dur);
+    }
     osc.connect(g);
     g.connect(dest);
     osc.start(when);
@@ -671,8 +690,40 @@ class ChipAudio {
     const ctx = this.ensure();
     if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime + 0.01;
-    const M = this.master;
+    if (!this.effects) {
+      this.effects = ctx.createGain();
+      this.effects.connect(this.master);
+    }
+    const M = this.effects;
     switch (name) {
+      case 'knock':
+        // Hollow impact with a short metallic ring from the hull.
+        this.noise(t, 0.028, 0.08, M, 2300);
+        this.tone(372, t, 0.15, 'triangle', 0.17, M, 282, true);
+        this.tone(1114, t, 0.115, 'sine', 0.07, M, undefined, true);
+        break;
+      case 'boot':
+        // The second partial keeps the soft thud audible on phone speakers.
+        this.tone(146, t, 0.28, 'sine', 0.18, M, 63, true);
+        this.tone(292, t, 0.16, 'triangle', 0.095, M, 148, true);
+        this.noise(t, 0.06, 0.07, M, 510);
+        break;
+      case 'ting':
+        // A5 belongs to both the Moon and Mars. The upper partial fades first.
+        this.tone(880, t, 0.65, 'sine', 0.14, M, undefined, true);
+        this.tone(2354, t, 0.21, 'sine', 0.046, M, undefined, true);
+        break;
+      case 'giggle':
+        this.tone(585, t, 0.10, 'triangle', 0.12, M, 843);
+        this.tone(937, t + 0.135, 0.13, 'triangle', 0.105, M, 674);
+        break;
+      case 'duet':
+        // The high A from the star's first reply returns over a second voice.
+        this.tone(midiHz(69), t, 0.17, 'triangle', 0.105, M);
+        this.tone(midiHz(72), t, 0.17, 'sine', 0.09, M);
+        this.tone(midiHz(76), t + 0.18, 0.38, 'triangle', 0.10, M);
+        this.tone(midiHz(81), t + 0.18, 0.55, 'sine', 0.115, M, undefined, true);
+        break;
       case 'jump':
         this.tone(220, t, 0.13, 'square', 0.14, M, 520);
         break;
