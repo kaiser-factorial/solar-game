@@ -43,6 +43,7 @@ export class HUDScene extends Phaser.Scene {
       const tId = planet.collectibles.treasure.id;
       const treasure = state.treasureCount(this.planetId);
       const food = Object.keys(FOOD_HEALS).reduce((n, id) => n + (state.save.inventory[id] ?? 0), 0);
+      this.row.add(this.add.rectangle(106, 50, 198, 30, 0x14112f, 0.9));
       this.row.add(this.add.image(24, 50, 'gem').setTint(ITEMS[tId].accent).setScale(0.8));
       this.row.add(txt(this, 56, 50, `${treasure}/${planet.collectibles.treasure.count}`, 15).setOrigin(0, 0.5));
       this.row.add(this.add.image(124, 50, 'food').setScale(0.9));
