@@ -165,7 +165,7 @@ export class PlanetScene extends Phaser.Scene {
             let highestTop = H;
             for (let c = i; c < i + width && c < cols; c++) highestTop = Math.min(highestTop, groundTop(c));
             const platformY = highestTop - stepsAbove * TILE;
-            if (this.planetId === 'mars') pads.push({ x: i * TILE, y: platformY, width: width * TILE });
+            if (this.planetId === 'mars') pads.push({ x: i * TILE, y: platformY - TILE / 2, width: width * TILE });
             for (let c = i; c < i + width && c < cols; c++) {
               const img = this.ground.create(c * TILE + TILE / 2, platformY, 'tile') as Phaser.Physics.Arcade.Image;
               img.setDisplaySize(TILE, TILE).setTint(groundCol).refreshBody();
