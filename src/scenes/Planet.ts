@@ -1061,7 +1061,7 @@ export class PlanetScene extends Phaser.Scene {
     }
 
     this.monsters.children.iterate((m) => {
-      (m as Monster).act(time, this.player);
+      (m as Monster).act(time, this.player, this.ground);
       return true;
     });
 

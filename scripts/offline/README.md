@@ -34,7 +34,7 @@ npm_config_offline=true npm_config_update_notifier=false MOON_QA_URL=http://loca
 
 Set `MOON_CHROME` to an absolute executable path if auto-detection misses your browser. For a restricted Mac environment with Chrome Headless Shell, `MOON_SINGLE_PROCESS=1` enables the single-process software rendering fallback. Reserve it for the trusted local build. Stop the foreground launcher with Ctrl-C and discard only the temporary directory it printed.
 
-The browser run expects fourteen passing cases in a Chromium browser with the Fullscreen API enabled.
+The browser run expects sixteen passing cases in a Chromium browser with the Fullscreen API enabled.
 
 | Script | Cases | Coverage and limits |
 |---|---:|---|
@@ -44,6 +44,8 @@ The browser run expects fourteen passing cases in a Chromium browser with the Fu
 | `touch.mjs` | 1 | At 568 × 320, simulate a visibility change while moving and again in the journal. Check reach, facing and touch captions on both sides of a chamber visit. |
 | `display.mjs` | 3 | Enter fullscreen on the document root, check all 16 creator targets and a long name for overlap at 568 × 255 and 640 × 360 and the map at 320 × 568, test Settings and sound, turn to landscape, simulate a rejected request and resume. Verify that an unsupported device can play without the button. Check Back, Save files and Continue with an existing profile, conflicting taps, storage denial and selection retry. |
 | `bosses.mjs` | 1 | A fresh 844 × 390 touch guest misses, pauses, counters and wins both fights with the sword. Reload verifies both shards. Arena approach and shield range are staged. Late movement releases that overshoot are logged and repositioned. |
+| `ganymede.mjs` | 1 | A 667 × 375 synthetic touch guest fires before and after Ganymede wakes. Check that two hits leave a visible, physical boss and a spent bolt disappears. Stage aim and the last HP, then verify both barriers and the health bar clear. |
+| `ledge-hop.mjs` | 1 | Exercise 146 Phaser pursuit cases with real terrain collisions, including steps in both directions, low ceilings, stagger and gravity on all nine worlds with chasers. |
 | `hostile-shot.mjs` | 1 | Run 36 stationary, sidestep and wall cases in a separate offline Phaser scene with Earth and Jupiter gravity. |
 | `levels.mjs` | 1 | Confirm regular builds ignore level links and leave saved guests alone. In practice mode, check all ten worlds and their prerequisite wins. |
 
