@@ -181,6 +181,8 @@ async function fight(page, id) {
   await walkTo(shard, 6);
   await until('shard picked up and rocket arrives', w => w.rocketX >= w.arenaX
     && !!document.querySelector('[data-control="interact"][data-hint="Fly"]'));
+  assert.equal(await world.evaluate(w => w.spawnPoint.x === w.rocketX), true,
+    'A later death must return the scout to the relocated rocket');
   const progress = await save(page);
   assert.equal(progress.planets[id].bossDefeated, true);
   assert.equal(progress.orbs.filter(name => name === id).length, 1);
