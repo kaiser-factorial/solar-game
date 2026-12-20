@@ -265,9 +265,10 @@ export class PlanetScene extends Phaser.Scene {
     // --- boss (skipped if already beaten) ---
     this.arenaX = (cols - 24) * TILE;
     if (!state.save.planets[this.planetId]?.bossDefeated && !state.save.orbs.includes(this.planetId)) {
-      // Keep both tutorial fights above the movement and sword controls.
-      const farEdge = def.boss.encounter ? this.arenaX + 432 : (cols - 3) * TILE;
-      const spawn = def.boss.encounter ? farEdge : (cols - 8) * TILE;
+      // Leave room for the third action button once Jupiter grants the blaster.
+      const compact = this.framesArena();
+      const farEdge = compact ? this.arenaX + (this.planetId === 'jupiter' ? 392 : 432) : (cols - 3) * TILE;
+      const spawn = compact ? farEdge : (cols - 8) * TILE;
       this.boss = new Boss(this, spawn, groundTop(cols - 8) - 70, def.boss, accent);
       this.boss.setCollideWorldBounds(true);
       // Confine to the flat arena — it never jumps, so if it wandered into
@@ -674,6 +675,10 @@ export class PlanetScene extends Phaser.Scene {
     }
   }
 
+  private framesArena(): boolean {
+    return !!this.def.boss.encounter || this.planetId === 'jupiter';
+  }
+
   /**
    * Drop a shimmering energy barrier at the arena mouth so there's no fleeing
    * once the boss wakes — a real wall the player collides with. Removed on
@@ -690,13 +695,13 @@ export class PlanetScene extends Phaser.Scene {
     this.physics.add.collider(this.player, wall);
     this.tweens.add({ targets: wall, alpha: 0.34, yoyo: true, repeat: -1, duration: 650 });
     this.arenaWall = wall;
-    if (this.boss?.duel) {
+    if (this.framesArena()) {
       // Show the whole windup from the instant the scout crosses the line.
       // In FIT mode the full-height view can pan away from the opponent.
       const camera = this.cameras.main;
       camera.stopFollow();
       camera.centerOn(this.physics.world.bounds.width - camera.width / 2, H / 2);
-      const right = this.arenaX + 490;
+      const right = this.arenaX + (this.planetId === 'jupiter' ? 450 : 490);
       const limit = this.add.rectangle(right, H / 2, 12, H, this.accentColor, 0.16).setDepth(2);
       limit.setStrokeStyle(2, this.accentColor, 0.65);
       this.physics.add.existing(limit, true);
