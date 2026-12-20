@@ -8,7 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "node --test scripts/input/visit.test.cjs scripts/profiles.test.cjs scripts/expedition.test.mjs scripts/offline/auth-guard.test.mjs && node scripts/rooms.check.mjs && node scripts/offline/config.test.mjs",
-    "test:offline": "node scripts/offline/run.mjs && node scripts/offline/save-recovery.mjs && node scripts/offline/exploration.mjs && node scripts/offline/touch.mjs && node scripts/offline/display.mjs && node scripts/offline/levels.mjs && node scripts/offline/hostile-shot.mjs && node scripts/offline/bosses.mjs && node scripts/offline/ganymede.mjs && node scripts/offline/ledge-hop.mjs"
+    "test:offline": "node scripts/offline/run.mjs && node scripts/offline/save-recovery.mjs && node scripts/offline/exploration.mjs && node scripts/offline/touch.mjs && node scripts/offline/display.mjs && node scripts/offline/levels.mjs && node scripts/offline/hostile-shot.mjs && node scripts/offline/bosses.mjs && node scripts/offline/ganymede.mjs && node scripts/offline/ledge-hop.mjs && node scripts/offline/pause.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
