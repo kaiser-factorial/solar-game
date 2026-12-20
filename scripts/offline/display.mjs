@@ -111,8 +111,13 @@ await runCase(site, 'Back cancels drafts, Continue resumes a real scout, backups
     const initial = await saves();
     assert.equal(await page.$('#ss-import,#ss-continue'), null);
     await tap('#ss-guest');
-    await tap('.ss-creator-back');
+    const back = await page.waitForSelector('.ss-creator-back', { visible: true });
+    await back.evaluate(button => {
+      button.click();
+      document.querySelector('.ss-launch button:last-child').click();
+    });
     await page.waitForSelector('#ss-guest');
+    assert.equal(await page.evaluate(() => window.__game.scene.isActive('StarMap')), false);
     assert.deepEqual(await saves(), initial);
     await page.type('#ss-name', 'Rye');
     await tap('#ss-guest');
