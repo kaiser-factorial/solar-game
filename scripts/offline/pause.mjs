@@ -94,9 +94,12 @@ await runCase(site, 'compact pause tabs, held movement, ten snacks and keyboard 
     await page.keyboard.press('KeyI');
     await selected('Bag');
     await page.focus(tab + '[aria-selected="true"]');
-    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('KeyL');
     await selected('Journal');
     assert.equal(await page.$eval(tab + ':focus', el => el.textContent.trim()), 'Journal');
+    await page.keyboard.press('ArrowRight');
+    await selected('Menu');
+    assert.equal(await page.$eval(tab + ':focus', el => el.textContent.trim()), 'Menu');
     await page.keyboard.press('Escape');
     await find('[data-control="pause"]');
     await page.keyboard.press('KeyL');

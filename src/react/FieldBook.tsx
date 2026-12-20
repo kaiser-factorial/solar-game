@@ -26,7 +26,16 @@ const tabs = [
 ] as const;
 
 function PauseTabs({ active, select }: { active: PauseTab; select: (id: PauseTab) => void }) {
-  return <div className="fb-tabs" role="tablist" aria-label="Pause">
+  // A keyboard shortcut can switch pages while another tab has focus.
+  // Keep subsequent arrow keys anchored to the page that's actually open.
+  const strip = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (strip.current?.contains(document.activeElement)) {
+      strip.current.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+    }
+  }, [active]);
+
+  return <div ref={strip} className="fb-tabs" role="tablist" aria-label="Pause">
     {tabs.map(({ id, name, shape }, index) => (
       <PanelButton key={id} role="tab" id={`fb-tab-${id}`} aria-selected={active === id}
         tabIndex={active === id ? 0 : -1} aria-controls="fb-pane" activate={() => select(id)}
@@ -37,7 +46,6 @@ function PauseTabs({ active, select }: { active: PauseTab; select: (id: PauseTab
           if (next < 0) return;
           event.preventDefault();
           select(tabs[next].id);
-          document.getElementById(`fb-tab-${tabs[next].id}`)?.focus();
         }}>
         <svg aria-hidden="true" viewBox="0 0 16 16" width="20" height="20" shapeRendering="crispEdges">
           <path d={shape} fillRule="evenodd" fill="currentColor" />
