@@ -22,6 +22,20 @@ await runCase(site, 'fullscreen, map controls, settings, rotation, pause and den
     await tap('#ss-guest');
     await page.waitForSelector('.ss-creator-display .ss-fullscreen');
     await checkFull(true);
+    // A visible browser toolbar can leave only 255 CSS pixels of height.
+    // Checking only button centers missed a 21px overlap on this screen.
+    await page.setViewport({ width: 568, height: 255, hasTouch: true, isMobile: true, isLandscape: true });
+    await page.waitForFunction(() => {
+      const targets = [...document.querySelectorAll('.ss-creator button,.ss-creator-display button')];
+      const rects = targets.map(button => button.getBoundingClientRect());
+      return innerWidth === 568 && innerHeight === 255 && rects.length === 15 && rects.every((r, index) =>
+        r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+        && r.width >= 48 && r.height >= 48
+        && rects.slice(index + 1).every(other => other.left >= r.right || other.right <= r.left
+          || other.top >= r.bottom || other.bottom <= r.top));
+    });
+    await page.setViewport({ width: 320, height: 568, hasTouch: true, isMobile: true });
+    await checkFull(true);
     await tap('button::-p-text(BLAST OFF)');
     await page.waitForSelector('.fb-tools');
     await checkFull(true);
