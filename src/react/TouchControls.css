@@ -89,3 +89,5 @@
   pointer-events: none;
   font: 800 12px/14px system-ui, sans-serif;
 }
+/* The rocket cue uses viewport pixels even on the shortest landscape phones. */
+.ss-actions button[data-hint="Fly"] span { font-size: 16px; line-height: 18px; }

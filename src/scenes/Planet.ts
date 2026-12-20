@@ -555,8 +555,9 @@ export class PlanetScene extends Phaser.Scene {
       this.controls.destroy();
     });
 
-    this.rocketHint = txt(this, this.rocketX, groundTop(3) - 80, 'Tap Fly or press E', 16, '#ffe08a')
-      .setDepth(10)
+    this.rocketHint = txt(this, this.rocketX, groundTop(3) - 80, 'Press E to fly', 20, '#ffe08a')
+      .setBackgroundColor('#080d25').setFontStyle('bold').setPadding(8, 4)
+      .setDepth(4) // Keep the scout in front of the sign during a jump.
       .setVisible(false);
 
     // The kids tap the rocket hull. The reply comes from a fixed star,
@@ -996,7 +997,7 @@ export class PlanetScene extends Phaser.Scene {
       this.banner(`${this.def.name.toUpperCase()} SHARD GET!${bonus}`, ORB_COLORS[this.planetId]);
       this.relocateRocket(orbX);
       if (result === 'granted') this.game.events.emit('ss-signal', this.planetId);
-      toast(this, 'Your ride is here! Tap Fly or press E.');
+      if (!this.registry.get('ss-touch-controls')) toast(this, 'Your ride is here! Press E to fly.');
     });
   }
 
@@ -1040,7 +1041,9 @@ export class PlanetScene extends Phaser.Scene {
     // banners at the same spot into unreadable overlapping text.
     this.activeBanner?.destroy();
     const color = '#' + tintColor.toString(16).padStart(6, '0');
-    const t = txt(this, 480, 200, s, 34, color).setScrollFactor(0).setDepth(300).setScale(0.3);
+    const t = txt(this, 480, 200, s, 34, color)
+      .setBackgroundColor('#080d25').setFontStyle('bold').setPadding(14, 5)
+      .setScrollFactor(0).setDepth(300).setScale(0.3);
     this.activeBanner = t;
     t.once(Phaser.GameObjects.Events.DESTROY, () => {
       if (this.activeBanner === t) this.activeBanner = undefined;
@@ -1091,7 +1094,7 @@ export class PlanetScene extends Phaser.Scene {
 
     // fly home
     const nearRocket = Math.abs(this.player.x - this.rocketX) < 60;
-    this.rocketHint.setVisible(nearRocket);
+    this.rocketHint.setVisible(nearRocket && !this.registry.get('ss-touch-controls'));
     if (intent.interact && nearRocket) {
       state.save.currentPlanet = '';
       state.touch();
