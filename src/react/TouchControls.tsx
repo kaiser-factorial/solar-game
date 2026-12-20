@@ -12,7 +12,7 @@ const hasBlaster = () => state.hasBlaster();
 
 // Small two-tone silhouettes stay distinct even without the button colors.
 const arrow = 'M9 3h6v4h4v4h3v4h-7v6H9v-6H2v-4h3V7h4Z';
-type TouchControl = Exclude<Control, 'up' | 'down'>;
+type TouchControl = Exclude<Control, 'up' | 'down' | 'inventory' | 'journal' | 'toggleSound'>;
 const buttons: Record<TouchControl, [label: string, shape: string]> = {
   left: ['Move left', arrow],
   right: ['Move right', arrow],
@@ -21,9 +21,6 @@ const buttons: Record<TouchControl, [label: string, shape: string]> = {
   interact: ['Interact', 'M4 2h14v6h-3V5H7v14h8v-3h3v6H4Zm12 6 6 4-6 4v-2H9v-4h7Z'],
   eat: ['Eat', 'M12 6V3h6v3h-4v2h4v2h3v7h-2v3h-3v2H8v-2H5v-3H3v-7h3V8h4V6ZM4 2h5v2h2v3H6V5H4Z'],
   blast: ['Blast', 'M2 6h3V4h7v2h5v2h5v4h-5v2h-5v4H9v-4H7v7H2v-5h2v-3H2Z'],
-  inventory: ['Inventory', 'M8 2h8v3h3v3h2v13H3V8h2V5h3Zm2 2v2h4V4ZM6 11v2h12v-2Zm0 5v2h12v-2Z'],
-  journal: ['Journal', 'M2 4h8v2h4V4h8v16h-8v2h-4v-2H2Zm3 3v10h5V7Zm9 0v10h5V7Z'],
-  toggleSound: ['Toggle sound', 'M2 9h5l6-6v18l-6-6H2Zm14-2h2v10h-2Zm4-3h2v16h-2Z'],
   pause: ['Pause', 'M5 4h5v16H5Zm9 0h5v16h-5Z'],
 };
 
@@ -92,7 +89,7 @@ export function TouchControls({ game, place, disabled = false }: Props) {
         <div>{button('attack')}{button('jump')}</div>
       </div>
       <div className="ss-tools">
-        {button('inventory')}{button('journal')}{button('toggleSound')}{button('pause')}
+        {button('pause')}
       </div>
     </div>,
     document.body

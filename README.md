@@ -8,7 +8,7 @@ The [original design](PLAN.md) and [Christmas release direction](moon-shard-chri
 
 Choose **Play as guest**, pick a suit and select **Blast Off**. Open **Worlds** to land on the Moon. Beat its boss to reach Earth. From there, visit Venus and Mercury or head toward Mars, Jupiter and the outer worlds. Look for glints along the way. Check the journal for clues about places worth revisiting.
 
-- **Phone or tablet** — Tap the ⛶ button for fullscreen where supported. You can exit from Pause. Turn sideways to play. Hold left or right and tap Jump or Sword. When a forward swing would miss, touch controls help aim at enemies above or below you. The door button lights up with Fly, Enter or Exit. The map's Settings menu includes a guide to the icons.
+- **Phone or tablet** — Tap the ⛶ button for fullscreen where supported. On a planet or in a secret room, tap **Pause** for **Bag**, **Journal** and **Menu**. Pick a snack by its picture in Bag. Menu includes sound and fullscreen. **Resume** returns to play from any tab. Turn sideways to play. Hold left or right and tap Jump or Sword. When a forward swing would miss, touch controls help aim at enemies above or below you. The door button lights up with Fly, Enter or Exit. The map's Settings menu includes a guide to the icons.
 - **Keyboard** — Move and aim with arrows or WASD. Space jumps. Up and W also jump. Swing with X or J, use E near a door or rocket and fire with B after finding the Spaceblaster. F eats a snack. I opens the bag, L opens the journal, Esc pauses and M toggles sound.
 - **Progress** — Blast Off saves a new guest in this browser on this site. Back cancels a draft. Use Continue to return to a scout and Save files for manual backups. Use Switch player in Settings to return to the lobby. Choose New player for a separate scout. Export a copy before changing browsers or sites. Import creates a new guest. Old local saves are backed up during migration. The default build has no online sign-in or cloud sync.
 
@@ -16,7 +16,7 @@ Choose **Play as guest**, pick a suit and select **Blast Off**. Open **Worlds** 
 
 On the Moon, watch for the arrows and jump over the Moonster. When the shield cracks, move close and swing. On Earth, face the striped knot, cut it with your sword, then strike the flower before the vine grows back. Pick up the shard to bring the rocket over. Spiky rocks with trails hurt your scout.
 
-To try a particular planet without changing a save, use an [offline practice build](scripts/offline/README.md), choose **Level code** and enter its name. Choose **End practice** in Pause to return to the lobby.
+To try a particular planet without changing a save, use an [offline practice build](scripts/offline/README.md), choose **Level code** and enter its name. Choose **Pause → Menu → End practice** to return to the lobby.
 
 ## Build and test
 

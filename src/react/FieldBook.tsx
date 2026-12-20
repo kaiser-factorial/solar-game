@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { type ComponentProps, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type Phaser from 'phaser';
 import { ITEMS, PLANETS } from '../content';
@@ -11,13 +11,41 @@ import { treasureId } from '../systems/profiles';
 import { canLand, PLAYABLE, UNLOCK_PREREQ } from '../systems/travel';
 import { audio } from '../systems/audio';
 import { setSettingsOpen } from './settingsStore';
+import { FoodIcon } from './FoodIcon';
 import { TouchControls } from './TouchControls';
 import { FullscreenButton } from './FullscreenButton';
 import './fieldBook.css';
 
 type Panel = 'worlds' | Exclude<UICommand, 'toggleSound'>;
 type Place = 'starmap' | 'planet' | 'room';
-const titles = { worlds: 'Choose a world', inventory: 'Your bag', journal: 'Explorer’s journal', pause: 'Game paused' };
+type PauseTab = Exclude<Panel, 'worlds'>;
+const tabs = [
+  { id: 'inventory', name: 'Bag', shape: 'M5 1h6v2h2v2h2v10H1V5h2V3h2zm2 2v2h2V3zM4 8v1h8V8zm0 3v2h8v-2z' },
+  { id: 'journal', name: 'Journal', shape: 'M0 2h7v1h2V2h7v12H9v1H7v-1H0zm2 2v8h5V4zm7 0v8h5V4z' },
+  { id: 'pause', name: 'Menu', shape: 'M1 2h14v2H1zm0 5h14v2H1zm0 5h14v2H1z' },
+] as const;
+
+function PauseTabs({ active, select }: { active: PauseTab; select: (id: PauseTab) => void }) {
+  return <div className="fb-tabs" role="tablist" aria-label="Pause">
+    {tabs.map(({ id, name, shape }, index) => (
+      <PanelButton key={id} role="tab" id={`fb-tab-${id}`} aria-selected={active === id}
+        tabIndex={active === id ? 0 : -1} aria-controls="fb-pane" activate={() => select(id)}
+        onKeyDown={event => {
+          const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length
+            : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
+            : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
+          if (next < 0) return;
+          event.preventDefault();
+          select(tabs[next].id);
+          document.getElementById(`fb-tab-${tabs[next].id}`)?.focus();
+        }}>
+        <svg aria-hidden="true" viewBox="0 0 16 16" width="20" height="20" shapeRendering="crispEdges">
+          <path d={shape} fillRule="evenodd" fill="currentColor" />
+        </svg>{name}
+      </PanelButton>
+    ))}
+  </div>;
+}
 
 function Globe({ id }: { id: string }) {
   const color = PLANETS[id].palette.accent;
@@ -101,31 +129,43 @@ function Journal() {
 }
 
 function Bag({ eat }: { eat: (id: string) => void }) {
-  const entries = Object.entries(state.save.inventory).filter(([, n]) => n > 0);
+  const entries = Object.entries(state.save.inventory).filter(([id, n]) => n > 0 && id !== 'spaceblaster');
+  const snacks = entries.filter(([id]) => ITEMS[id]?.kind === 'food');
+  const loot = entries.filter(([id]) => ITEMS[id]?.kind !== 'food');
+  const { current, max } = state.save.hearts;
   return <div className="fb-bag">
+    <div className="fb-snack-title">
+      <strong>Snacks</strong>
+      <span>♥ {current} / {max} HP</span>
+    </div>
+    {snacks.length ? <>
+      <div className="fb-snacks">
+        {snacks.map(([id, count]) =>
+          <div className="fb-snack" key={id}>
+            <FoodIcon id={id} />
+            <span>{ITEMS[id].name} <b>×{count}</b></span>
+            <button aria-label={`Eat ${ITEMS[id].name}`} onClick={() => eat(id)}>Eat</button>
+          </div>)}
+      </div>
+      <p>{current === max ? 'Full health! Eat a snack for a power boost.' : 'Eat a snack to heal.'}</p>
+    </> : <p>Pick up a snack on your travels to eat it here.</p>}
     <div className="fb-line"><strong>Equipment</strong><b>{state.hasBlaster() ? 'Sword + Spaceblaster' : 'Sword'}</b></div>
     <div className="fb-line"><strong>Boss shards</strong><b>★ {state.save.orbs.length} / {PLAYABLE.length}</b></div>
-    {!entries.length && <p>Pick up a stone or a snack to put it in your bag.</p>}
-    {entries.map(([id, count]) => {
-      if (id === 'spaceblaster') return null;
+    {loot.map(([id, count]) => {
       const prize = MOON_SECRETS.find(s => s.rewardId === id);
-      const item = ITEMS[id];
-      const name = prize ? MOON_LABELS[prize.id].reward : item?.name ?? id;
+      const name = prize ? MOON_LABELS[prize.id].reward : ITEMS[id]?.name ?? id;
       return <div className="fb-line" key={id}>
-        <span>{prize ? '★' : item?.kind === 'food' ? '●' : '◆'} {name} × {count}</span>
-        {item?.kind === 'food' && <button aria-label={`Eat ${name}`} onClick={() => eat(id)}>Eat</button>}
+        <span>{prize ? '★' : '◆'} {name}</span><b>×{count}</b>
       </div>;
     })}
-    <p>Eat a snack to heal. At full health you get a power boost!</p>
   </div>;
 }
 
-// Browsers can omit click when another finger is still resting on a
-// movement key. Only a fresh secondary tap on this same button can dismiss.
-// Normal taps, assistive activation and keyboard keep native click behavior.
-function DismissButton({ close, children }: { close: () => void; children: string }) {
+// Some browsers omit click for a second finger while the first still
+// holds a movement key. Only use this for idempotent tab and close actions.
+function PanelButton({ activate, ...props }: ComponentProps<'button'> & { activate: () => void }) {
   const contact = useRef<number | null>(null);
-  return <button type="button" onClick={close}
+  return <button {...props} type="button" onClick={activate}
     onPointerDown={e => {
       if (e.pointerType === 'touch' && !e.isPrimary) contact.current = e.pointerId;
     }}
@@ -133,9 +173,28 @@ function DismissButton({ close, children }: { close: () => void; children: strin
     onPointerUp={e => {
       if (contact.current !== e.pointerId) return;
       contact.current = null;
-      if (e.currentTarget.contains(document.elementFromPoint(e.clientX, e.clientY))) close();
+      if (e.currentTarget.contains(document.elementFromPoint(e.clientX, e.clientY))) activate();
     }}
-  >{children}</button>;
+  />;
+}
+
+function Menu() {
+  const id = state.save.currentPlanet;
+  return <div className="fb-menu">
+    {PLANETS[id] && <div className="fb-location"><Globe id={id} /><h3>{PLANETS[id].name}</h3></div>}
+    <div className="fb-options">
+      <button aria-pressed={audio.enabled} onClick={() => audio.toggle()}>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M2 9h5l6-6v18l-6-6H2Z" />
+          <path d={audio.enabled ? 'M16 7h2v10h-2Zm4-3h2v16h-2Z' : 'M16 9l6 6m0-6-6 6'}
+            stroke="currentColor" strokeWidth={audio.enabled ? 0 : 2} />
+        </svg>
+        Sound {audio.enabled ? 'on' : 'off'}
+      </button>
+      <FullscreenButton />
+      {practicing() && <button onClick={() => location.reload()}>End practice</button>}
+    </div>
+  </div>;
 }
 
 export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Place; touch: boolean }) {
@@ -146,6 +205,7 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
   const playing = place !== 'starmap';
   const rotate = playing && portrait && touch;
   const frozen = !!panel || rotate;
+  const tab = playing && !rotate && panel !== 'worlds' ? panel : null;
 
   useEffect(() => {
     const resize = () => setPortrait(innerHeight > innerWidth);
@@ -207,20 +267,33 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
       {state.saveFailed && !frozen && <div className="fb-warning" data-save-warning role="alert">
         Couldn't save. Check storage and other tabs.
       </div>}
+      {playing && !touch && !frozen && <button className="fb-pause" data-control="pause"
+        onClick={() => setPanel('pause')} aria-label="Pause" title="Pause (Esc)">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+          <path d="M5 4h5v16H5Zm9 0h5v16h-5Z"/>
+        </svg>
+      </button>}
       {!playing && !panel && <nav className="fb-tools" aria-label="Star map">
         <button onClick={() => setPanel('worlds')}>Worlds</button>
         <button onClick={() => setPanel('journal')}>Journal</button>
         <FullscreenButton />
         <button onClick={() => setSettingsOpen(true)}>Settings</button>
       </nav>}
-      {frozen && <dialog ref={dialog} aria-labelledby="fb-title" onCancel={event => {
+      {frozen && <dialog ref={dialog} className={tab ? 'fb-paused' : undefined} aria-labelledby="fb-title" onCancel={event => {
         event.preventDefault();
         if (!rotate) setPanel(null);
       }}>
-        <header><h2 id="fb-title">{rotate ? 'Turn your screen' : panel === 'pause' && practicing() ? 'Practice · unsaved' : panel && titles[panel]}</h2>
-          {!rotate && <DismissButton close={() => setPanel(null)}>Close</DismissButton>}
+        <header>
+          <h2 id="fb-title">{rotate ? 'Turn your screen' : tab ? (practicing() ? 'Practice · unsaved' : 'Game paused')
+            : panel === 'worlds' ? 'Choose a world' : 'Explorer’s journal'}</h2>
+          {!rotate && <PanelButton activate={() => setPanel(null)}>
+            {tab ? 'Resume' : 'Close'}
+          </PanelButton>}
         </header>
-        <div className="fb-content" key={rotate ? 'rotate' : panel}>
+        {tab && <PauseTabs active={tab} select={setPanel} />}
+        <div className="fb-content" key={rotate ? 'rotate' : panel}
+          id={tab ? 'fb-pane' : undefined} role={tab ? 'tabpanel' : undefined}
+          aria-labelledby={tab ? `fb-tab-${tab}` : undefined} tabIndex={tab ? 0 : undefined}>
           {state.saveFailed && <p className="fb-save-help" role="alert">
             Couldn't save. Check storage and other tabs. If a pickup stays on screen, step away and come back to try again.
           </p>}
@@ -231,14 +304,7 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
               }} />
             : panel === 'journal' ? <Journal />
             : panel === 'inventory' ? <Bag eat={id => game.events.emit('ss-eat', id)} />
-            : <div className="fb-options">
-                <DismissButton close={() => setPanel(null)}>Resume</DismissButton>
-                {practicing() && <button onClick={() => location.reload()}>End practice</button>}
-                <button onClick={() => setPanel('inventory')}>Bag</button>
-                <button onClick={() => setPanel('journal')}>Journal</button>
-                <button onClick={() => audio.toggle()}>Sound {audio.enabled ? 'on' : 'off'}</button>
-                <FullscreenButton />
-              </div>}
+            : <Menu />}
         </div>
       </dialog>}
     </div>, document.body)}

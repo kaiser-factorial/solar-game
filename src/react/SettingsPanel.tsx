@@ -17,10 +17,10 @@ const controls = [
   ['Use', 'E', 'Door'],
   ['Eat', 'F', 'Apple'],
   ['Blast', 'B', 'Blaster'],
-  ['Bag', 'I', 'Backpack'],
-  ['Journal', 'L', 'Book'],
+  ['Bag', 'I', 'Pause → Bag'],
+  ['Journal', 'L', 'Pause → Journal'],
   ['Pause', 'Esc', 'Pause'],
-  ['Sound', 'M', 'Speaker'],
+  ['Sound', 'M', 'Pause → Menu'],
 ];
 
 function PlayGuide() {

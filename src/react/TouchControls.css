@@ -75,18 +75,6 @@
 }
 .ss-actions [data-control="attack"] svg, .ss-actions [data-control="jump"] svg { width: 36px; }
 
-/* Leave the room title and instructions clear, with Pause in the corner. */
-@media (max-width: 820px) {
-  .ss-tools { display: grid; grid-template-columns: repeat(3, 48px); }
-  .ss-tools [data-control="toggleSound"] { grid-area: 2 / 3; }
-}
-@media (max-width: 620px) and (min-height: 300px) {
-  .ss-tools { grid-template-columns: repeat(2, 48px); }
-  .ss-tools [data-control="pause"] { grid-area: 1 / 2; }
-  .ss-tools [data-control="journal"] { grid-area: 2 / 2; }
-  .ss-tools [data-control="toggleSound"] { grid-area: 3 / 2; }
-}
-
 /* Keep the contact area fixed as the current action changes. */
 .ss-actions button[data-hint] {
   display: flex;
