@@ -47,11 +47,19 @@ export class Crossing {
     return start + width > this.span.start - 3 && start < this.span.end + 3;
   }
 
-  // Preserve the RNG sequence and keep the two takeoff lanes free.
-  monsterColumn(column: number) {
+  // Reserve the original spawns first. Moving a Mars enemy off the bank
+  // used to put it directly on top of the next one in the sequence.
+  clearApproaches(spawns: { col: number }[]) {
     const { start, end } = this.span;
-    if (!this.overlapsApproach(column, 1)) return column;
-    return column < (start + end) / 2 ? start - 5 - column % 3 : end + 4 + column % 3;
+    const occupied = new Set(spawns.map(s => s.col));
+    for (const spawn of spawns) {
+      if (!this.overlapsApproach(spawn.col, 1)) continue;
+      const side = spawn.col < (start + end) / 2 ? -1 : 1;
+      let col = side < 0 ? start - 5 : end + 4;
+      while (occupied.has(col)) col += side;
+      spawn.col = col;
+      occupied.add(col);
+    }
   }
 
   nearby(x: number) {

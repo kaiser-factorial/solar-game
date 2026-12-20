@@ -265,14 +265,14 @@ export class PlanetScene extends Phaser.Scene {
 
     // --- monsters (seeded spawn, lively movement) ---
     this.monsters = this.physics.add.group();
-    for (const mdef of def.monsters) {
-      for (let n = 0; n < mdef.count; n++) {
-        const seeded = 12 + Math.floor(rng() * (cols - 44));
-        const col = this.crossing?.monsterColumn(seeded) ?? seeded;
-        const m = new Monster(this, col * TILE + TILE / 2, groundTop(col) - 40, mdef, accent);
-        m.setCollideWorldBounds(true);
-        this.monsters.add(m);
-      }
+    const spawns = def.monsters.flatMap(mdef => Array.from({ length: mdef.count }, () => ({
+      mdef, col: 12 + Math.floor(rng() * (cols - 44)),
+    })));
+    this.crossing?.clearApproaches(spawns);
+    for (const { mdef, col } of spawns) {
+      const m = new Monster(this, col * TILE + TILE / 2, groundTop(col) - 40, mdef, accent);
+      m.setCollideWorldBounds(true);
+      this.monsters.add(m);
     }
 
     this.crossing?.mount(this, this.player, this.monsters);
@@ -1120,7 +1120,9 @@ export class PlanetScene extends Phaser.Scene {
       this.boss.act(time, this.player);
     }
 
-    publishHint(this, this.boss?.duel?.hint ?? (nearRocket ? 'Fly' : this.portals.actionHint()));
+    const atCrossing = this.crossing?.nearby(this.player.x) && this.player.body?.blocked.down;
+    publishHint(this, this.boss?.duel?.hint ??
+      (nearRocket ? 'Fly' : atCrossing ? 'Jump' : this.portals.actionHint()));
 
     // sweep any debris/rocks that missed the ground collider and fell out of the
     // world — plus horizontal debris that has flown clear off the sides.
