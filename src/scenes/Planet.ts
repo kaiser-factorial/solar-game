@@ -26,6 +26,7 @@ import { audio, type TrackName } from '../systems/audio';
 
 const TILE = BALANCE.tile;
 const H = BALANCE.worldHeight;
+const LANDING_X = 3 * TILE + TILE / 2;
 
 // Each world's boss fight swaps the exploration theme for a battle track the
 // moment you reach the boss. Four battle themes, grouped by boss character.
@@ -72,6 +73,7 @@ export class PlanetScene extends Phaser.Scene {
   private treasureComplete = false;
   private debris!: Phaser.Physics.Arcade.Group;
   private pendingShard = false;
+  private clearedOnArrival = false;
   private framingReward = false;
   private bossRocks!: Phaser.Physics.Arcade.Group;
   private contactSafeUntil = new WeakMap<Phaser.GameObjects.GameObject, number>();
@@ -185,7 +187,7 @@ export class PlanetScene extends Phaser.Scene {
     }
 
     // --- landing site ---
-    this.rocketX = 3 * TILE + TILE / 2;
+    this.rocketX = LANDING_X;
     this.rocketSprite = this.add.image(this.rocketX, groundTop(3) - 31, 'rocket').setDepth(3);
     this.spawnPoint = { x: this.rocketX + 40, y: groundTop(3) - 60 };
 
@@ -284,7 +286,8 @@ export class PlanetScene extends Phaser.Scene {
 
     // --- boss (skipped if already beaten) ---
     this.arenaX = (cols - 24) * TILE;
-    if (!state.save.planets[this.planetId]?.bossDefeated && !state.save.orbs.includes(this.planetId)) {
+    this.clearedOnArrival = !!state.save.planets[this.planetId]?.bossDefeated || state.save.orbs.includes(this.planetId);
+    if (!this.clearedOnArrival) {
       // Leave room for the third action button once Jupiter grants the blaster.
       const compact = this.framesArena();
       const farEdge = compact ? this.arenaX + (this.planetId === 'jupiter' ? 392 : 432) : (cols - 3) * TILE;
@@ -1003,7 +1006,7 @@ export class PlanetScene extends Phaser.Scene {
 
   /** No more trekking back across the whole level — the rocket comes to you. */
   private relocateRocket(x: number): void {
-    const col = Phaser.Math.Clamp(Math.round(x / TILE), 0, this.heights.length - 1);
+    const col = Phaser.Math.Clamp(Math.floor(x / TILE), 0, this.heights.length - 1);
     const groundY = H - this.heights[col] * TILE;
     this.rocketX = x;
     // After the shard's grace period, a late hit should still return the
@@ -1092,7 +1095,17 @@ export class PlanetScene extends Phaser.Scene {
       this.poof(this.player.x, this.player.y, this.accentColor);
     }
 
-    // fly home
+    // A cleared arena can sit below a cliff taller than a single jump.
+    // On revisits the rocket serves either end. A live boss still requires
+    // a successful shard claim, including after a failed save.
+    if (this.clearedOnArrival) {
+      if (this.player.x >= this.arenaX && this.rocketX === LANDING_X) {
+        this.relocateRocket(this.arenaX + 3 * TILE);
+        this.player.protectUntil(time + 2500);
+      } else if (this.player.x <= LANDING_X + 60 && this.rocketX !== LANDING_X) {
+        this.relocateRocket(LANDING_X);
+      }
+    }
     const nearRocket = Math.abs(this.player.x - this.rocketX) < 60;
     this.rocketHint.setVisible(nearRocket && !this.registry.get('ss-touch-controls'));
     if (intent.interact && nearRocket) {
