@@ -965,6 +965,9 @@ export class PlanetScene extends Phaser.Scene {
     const col = Phaser.Math.Clamp(Math.round(x / TILE), 0, this.heights.length - 1);
     const groundY = H - this.heights[col] * TILE;
     this.rocketX = x;
+    // After the shard's grace period, a late hit should still return the
+    // scout to the rocket, even when it has moved across the planet.
+    this.spawnPoint = { x, y: groundY - 60 };
     this.rocketSprite.setPosition(x, groundY - 31).setAlpha(0).setScale(0.4);
     this.tweens.add({ targets: this.rocketSprite, alpha: 1, scale: 1, duration: 500, ease: 'Back.out' });
     this.rocketHint.setPosition(x, groundY - 80);
