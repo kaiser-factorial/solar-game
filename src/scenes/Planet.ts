@@ -4,6 +4,8 @@ import Phaser from 'phaser';
 import { marsEcho } from '../systems/marsEcho';
 import { BALANCE } from '../systems/balance';
 import { mulberry32 } from '../systems/rng';
+import { crossingFor, type Crossing } from '../systems/crossings';
+import { practicing } from '../systems/levelCode';
 import { blocksReturnPath, generateHeights, generateCave, maxJumpTiles } from '../systems/terrain';
 import { state } from '../systems/save';
 import { PLANETS, ORB_COLORS, hexToInt, type PlanetDef } from '../content';
@@ -43,6 +45,7 @@ const BOSS_TRACK: Record<string, TrackName> = {
 export class PlanetScene extends Phaser.Scene {
   private planetId!: string;
   private def!: PlanetDef;
+  private crossing?: Crossing;
   private heights: number[] = [];
   private ground!: Phaser.Physics.Arcade.StaticGroup;
   private monsters!: Phaser.Physics.Arcade.Group;
@@ -128,7 +131,9 @@ export class PlanetScene extends Phaser.Scene {
     } else {
       this.heights = generateHeights(rng, cols, def.terrain.verticality ?? 0.2);
     }
+    this.crossing = crossingFor(this.planetId, this.heights);
     for (let i = 0; i < cols; i++) {
+      if (this.crossing?.gap(i)) continue;
       const hh = this.heights[i] * TILE;
       const img = this.ground.create(i * TILE + TILE / 2, H - hh / 2, 'tile') as Phaser.Physics.Arcade.Image;
       img.setDisplaySize(TILE, hh).setTint(groundCol).refreshBody();
@@ -161,7 +166,7 @@ export class PlanetScene extends Phaser.Scene {
         if (rng() < BALANCE.platformChance) {
           const width = 2 + Math.floor(rng() * 3);
           const stepsAbove = 2 + Math.floor(rng() * Math.max(1, platformMaxSteps - 1));
-          if (!blocksReturnPath(this.heights, i, width, stepsAbove)) {
+          if (!this.crossing?.overlapsApproach(i, width) && !blocksReturnPath(this.heights, i, width, stepsAbove)) {
             let highestTop = H;
             for (let c = i; c < i + width && c < cols; c++) highestTop = Math.min(highestTop, groundTop(c));
             const platformY = highestTop - stepsAbove * TILE;
@@ -190,7 +195,7 @@ export class PlanetScene extends Phaser.Scene {
     this.scout = this.trip.participant(this.trip.planet, this.controls);
     const texKey = ensurePlayerTexture(this, this.scout.character);
     this.player = new Player(this, this.spawnPoint.x, this.spawnPoint.y, texKey, this.scout.progress);
-    if (pads.length) marsEcho(this, this.player, pads);
+    if (this.planetId === 'mars') marsEcho(this, this.player, [...pads, ...this.crossing?.pads ?? []]);
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
 
     // --- collectibles (seeded placement) ---
@@ -259,11 +264,19 @@ export class PlanetScene extends Phaser.Scene {
     this.monsters = this.physics.add.group();
     for (const mdef of def.monsters) {
       for (let n = 0; n < mdef.count; n++) {
-        const col = 12 + Math.floor(rng() * (cols - 44));
+        const seeded = 12 + Math.floor(rng() * (cols - 44));
+        const col = this.crossing?.monsterColumn(seeded) ?? seeded;
         const m = new Monster(this, col * TILE + TILE / 2, groundTop(col) - 40, mdef, accent);
         m.setCollideWorldBounds(true);
         this.monsters.add(m);
       }
+    }
+
+    this.crossing?.mount(this, this.player, this.monsters);
+    const startAtBank = practicing() && new URLSearchParams(location.search).get('crossing') === '1';
+    if (this.crossing && startAtBank) {
+      (this.player.body as Phaser.Physics.Arcade.Body).reset(this.crossing.left - 52, this.crossing.bankY - 26);
+      this.cameras.main.centerOn(this.player.x, H / 2);
     }
 
     // --- boss (skipped if already beaten) ---
@@ -560,7 +573,7 @@ export class PlanetScene extends Phaser.Scene {
     });
 
     this.scene.launch('HUD', { planetId: this.planetId });
-    this.banner(def.name.toUpperCase(), hexToInt(def.palette.accent));
+    if (!(this.crossing && startAtBank)) this.banner(def.name.toUpperCase(), hexToInt(def.palette.accent));
     audio.music(this.planetId as TrackName);
     state.flush();
   }
@@ -666,7 +679,7 @@ export class PlanetScene extends Phaser.Scene {
   }
 
   private quietArena(): boolean {
-    return (this.pendingShard && this.player.x >= this.arenaX - 96) || !!(this.boss?.awake && this.boss.duel);
+    return !!this.crossing?.nearby(this.player.x) || (this.pendingShard && this.player.x >= this.arenaX - 96) || !!(this.boss?.awake && this.boss.duel);
   }
 
   private clearShots(): void {
@@ -676,7 +689,7 @@ export class PlanetScene extends Phaser.Scene {
   }
 
   private hurtPlayer(damage: number, fromX: number): void {
-    if (this.pendingShard && this.quietArena()) return;
+    if (this.crossing?.nearby(this.player.x) || (this.pendingShard && this.quietArena())) return;
     const result = this.player.hurt(damage, fromX, this.elapsed);
     if (result === 'hit') audio.sfx('hurt');
     if (result === 'dead') {
@@ -1067,6 +1080,10 @@ export class PlanetScene extends Phaser.Scene {
         intent.aimY = assistedSwordAim(this.player, this.monsters);
       }
       this.createSlash(intent);
+    }
+
+    if (this.crossing?.update(this.player, time, intent.moveX)) {
+      this.poof(this.player.x, this.player.y, this.accentColor);
     }
 
     // fly home
