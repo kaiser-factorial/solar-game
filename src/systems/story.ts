@@ -14,7 +14,7 @@ export type Chapter = {
 
 export const chapters = {
   opening: {
-    place: 'Liftoff', heading: 'Who’s playing with us?',
+    place: 'Moon landing', heading: 'Who’s playing with us?',
     text: pilot + ' and ' + copilot + ' have a rocket game. Copy the last knock, then add one sound. Only they know the rules. Tonight a star joins in.',
     lines: [
       [pilot, 'Copy me. Then add a sound!', 'knock', 'knock'],
@@ -81,7 +81,7 @@ export const chapters = {
   },
   pluto: {
     place: 'Pluto', heading: 'The other window',
-    text: 'The lines meet. Our star is their sun! Two explorers wave from a rocket just like ours. On their map, our sun has a question mark too.',
+    text: 'The lines meet. That star is their sun! Two explorers wave from a rocket like ours. They drew a question mark by our sun, too.',
     lines: [[pilot, 'Whose turn?', 'knock', 'knock', 'boot', 'ting'], [copilot, 'Ours.']],
   },
 } satisfies Record<string, Chapter>;

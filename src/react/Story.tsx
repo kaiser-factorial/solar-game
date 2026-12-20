@@ -52,11 +52,14 @@ export function StoryRadio({ id, clock }: { id: StoryId; clock: Phaser.Time.Cloc
     // Schedule from one clock so even the gaps in a knock pause with the game.
     const timers: Phaser.Time.TimerEvent[] = [];
     let start = 0;
-    for (const [n, [, words, ...beats]] of lines.entries()) {
+    for (const [n, [speaker, words, ...beats]] of lines.entries()) {
       if (n) timers.push(clock.delayedCall(start, () => { setIndex(n); setLit(0); }));
       beats.forEach((beat, i) => timers.push(clock.delayedCall(start + 220 + 310 * i, () => {
         setLit(i + 1);
         audio.sfx(beat);
+        if (id === 'opening' || id === 'jupiter') {
+          clock.scene.events.emit('ss-knock', speaker === '★');
+        }
       })));
       start += Math.max(1900, words.length * 77, 800 + beats.length * 310);
     }
@@ -139,6 +142,7 @@ function Page({ id, steps }: { id: StoryId; steps: number }) {
         <button data-knock-back="" ref={button} onClick={() => setAnswered(true)}>Knock back!</button> :
         <button onClick={listen}>{answered ? 'Play again' : 'Play the signal'}</button>}
       <Marks beats={beats} lit={lit} />
+      {finale && !answered && <small>Or press Jump or Sword</small>}
     </div>
   </div>;
 }

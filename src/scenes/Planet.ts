@@ -543,6 +543,22 @@ export class PlanetScene extends Phaser.Scene {
       .setDepth(10)
       .setVisible(false);
 
+    // The kids tap the rocket hull. The reply comes from a fixed star,
+    // so the player can keep walking while watching it through the camera.
+    this.onVisitEvent<boolean>('ss-knock', fromStar => {
+      const flash = this.add.graphics().setDepth(2);
+      if (fromStar) {
+        flash.setScrollFactor(0).setPosition(727, 143);
+        flash.fillStyle(0xffcc56, 0.28).fillCircle(0, 0, 20);
+        flash.fillStyle(0xffd664).fillRect(-3, -18, 6, 36).fillRect(-16, -3, 32, 6);
+        flash.fillStyle(0xfffbd9).fillRect(-6, -6, 12, 12);
+      } else {
+        flash.setPosition(this.rocketSprite.x, this.rocketSprite.y);
+        flash.lineStyle(3, 0x98ffeb, 0.85).strokeCircle(0, 0, 33);
+      }
+      this.tweens.add({ targets: flash, scale: 1.6, alpha: 0, duration: 290, onComplete: () => flash.destroy() });
+    });
+
     this.scene.launch('HUD', { planetId: this.planetId });
     this.banner(def.name.toUpperCase(), hexToInt(def.palette.accent));
     audio.music(this.planetId as TrackName);

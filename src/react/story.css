@@ -45,7 +45,7 @@
   border-color: #b29771; color: var(--gold);
   background: #212849;
 }
-.ss-book-link small { display: block; margin: 2px 0 0; font-size: 14px; }
+.field-book .ss-book-link small { display: block; margin: 2px 0 0; font-size: 14px; }
 .ss-book-link > span:last-child { margin-left: auto; font-size: 27px; }
 .field-book .ss-spread {
   width: min(720px, 94vw);
@@ -81,9 +81,9 @@
   border-left: 5px solid #ff9d6d;
 }
 .ss-story-ink:focus-visible { outline: 3px solid #5155a6; outline-offset: -4px; }
-.ss-story-ink h3 { color: #27294e; }
-.ss-story-ink p { margin: 6px 0; color: #1b2448; font: 550 17px/1.43 system-ui, sans-serif; }
-.ss-story-ink :is(.ss-line, [data-story-ending] p:last-child) { color: #824427; font-weight: 700; }
+.field-book .ss-story-ink h3 { color: #27294e; }
+.field-book .ss-story-ink p { margin: 6px 0; color: #1b2448; font: 550 17px/1.43 system-ui, sans-serif; }
+.field-book .ss-story-ink :is(.ss-line, [data-story-ending] p:last-child) { color: #824427; font-weight: 700; }
 .ss-knock {
   grid-area: knock;
   padding: 6px 18px 12px;
@@ -95,23 +95,23 @@
 .ss-knock .ss-marks i { background: #c7bb9f; }
 .ss-knock .ss-marks i[data-lit=true] { background: #007e81; box-shadow: none; }
 .ss-knock .ss-marks :is(.ting,.giggle,.duet)[data-lit=true] { background: #c85429; }
-.ss-knock button[data-knock-back] {
+.field-book .ss-knock button[data-knock-back] {
   background: var(--mint);
   color: var(--night);
   border-color: #137f82;
   box-shadow: inset 0 -4px #49b9b7;
 }
-.ss-knock button:focus-visible { outline-color: #6841ac; }
+.field-book .ss-knock button:focus-visible { outline-color: #6841ac; }
 .ss-story nav {
   display: flex; gap: 6px; align-items: center; justify-content: space-between;
   text-align: center; padding: 6px 10px;
 }
-.ss-story nav button { padding: 0; font-size: 25px; }
-.ss-story nav small { display: inline-block; margin-left: 6px; color: #abc8f8; }
+.field-book .ss-story nav button { padding: 0; font-size: 25px; }
+.field-book .ss-story nav small { display: inline-block; margin-left: 6px; color: #abc8f8; }
 @media (orientation: landscape) and (max-height: 510px) {
   .field-book .ss-spread { width: min(884px, 97vw); height: min(370px, 100dvh - 18px); max-height: calc(100dvh - 18px); }
   .ss-spread header { padding: 2px 5px; gap: 5px; }
-  .ss-spread header button { padding-inline: 7px; }
+  .field-book .ss-spread header button { padding-inline: 7px; }
   .ss-story { display: flex; flex-direction: column; flex: 1; }
   .ss-story-art {
     flex: 1; min-height: 108px;
@@ -125,10 +125,10 @@
     background-color: #fff2ce;
     padding: 10px 12px;
   }
-  .ss-story-ink p { font-size: 15px; }
-  .ss-story-ink h3 { font-size: 18px; }
+  .field-book .ss-story-ink p { font-size: 15px; }
+  .field-book .ss-story-ink h3 { font-size: 18px; }
   .ss-knock { border: 0; gap: 10px; padding: 4px; justify-content: center; }
-  .ss-knock button { font-size: 14px; padding-inline: 6px; }
+  .field-book .ss-knock button { font-size: 14px; padding-inline: 6px; }
   .ss-knock .ss-marks i[data-lit=true] { background: var(--mint); }
   .ss-knock .ss-marks :is(.ting,.giggle,.duet)[data-lit=true] { background: var(--gold); }
   .ss-story nav { flex: none; padding: 3px 5px; }
@@ -136,12 +136,36 @@
 @media (max-width: 535px) {
   .ss-spread #fb-title { font-size: 14px; }
   .ss-spread header { gap: 5px; padding-inline: 5px; }
-  .ss-spread header button { padding-inline: 4px; font-size: 14px; }
+  .field-book .ss-spread header button { flex: none; white-space: nowrap; padding-inline: 4px; font-size: 14px; }
   .ss-story-ink { padding: 10px 12px; }
   .ss-story nav { font-size: 14px; }
 }
 @media (orientation: landscape) and (max-width: 650px) {
   .ss-knock .ss-marks { gap: 3px; }
+  .field-book .ss-knock button { padding-inline: 4px; font-size: 14px; }
   .ss-knock .ss-marks i { width: 6px; height: 8px; }
-  .ss-story-ink p { font-size: 14px; }
+  .field-book .ss-story-ink p { font-size: 14px; }
+}
+
+.field-book .ss-knock small { color: #443456; }
+@media (max-width: 570px), (orientation: landscape) and (max-height: 510px) {
+  .ss-knock small { display: none; }
+}
+@media (orientation: landscape) and (max-height: 320px) {
+  /* Borrow the middle of the header to fit the drawing, reply and copy. */
+  .ss-spread #fb-title {
+    position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden;
+  }
+  .ss-story nav {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: min(55%, 350px); min-height: 52px; padding: 2px 0;
+    font-size: 14px; line-height: 1.1;
+  }
+  .field-book .ss-story nav small { font-size: 12px; display: block; margin: 0; }
+  .ss-story-ink { padding: 8px; }
+  .field-book .ss-story-ink p { line-height: 1.32; }
+}
+@media (orientation: landscape) and (max-width: 480px) {
+  .ss-story nav { width: 47%; font-size: 12px; }
+  .ss-knock { flex-wrap: wrap; gap: 3px; }
 }
