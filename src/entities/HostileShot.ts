@@ -37,12 +37,23 @@ export function launchHostileShot(
 ): Phaser.Physics.Arcade.Image {
   const dx = targetX - x;
   const dy = targetY - y;
-  const dist = Math.max(1, Math.hypot(dx, dy));
   const shot = scene.physics.add.image(x, y, 'debris').setDepth(6);
   group.add(shot); // Arcade groups reset velocity and gravity when adding a body.
   const body = shot.body as Phaser.Physics.Arcade.Body;
+
+  // Give nearby scouts time to dodge. Beyond 1.5 s of travel (330 px), arc
+  // toward a point on the same ray so a distant target cannot force a huge lob.
+  const travel = Math.max(0.8, Math.hypot(dx, dy) / BALANCE.bossRockSpeed);
+  const flight = Math.min(1.5, travel);
+  const world = scene.physics.world;
+  const gravity = 380; // px/s² for the projectile alone, including on Jupiter.
   body.setAllowGravity(true);
-  body.setVelocity((dx / dist) * BALANCE.bossRockSpeed, (dy / dist) * BALANCE.bossRockSpeed - 160);
+  body.setGravityY(gravity - world.gravity.y);
+
+  // Solve for the launch velocity once. Arcade applies gravity before moving
+  // on each fixed step, so the mean added velocity includes half a step.
+  const lift = 0.5 * gravity * (flight + 1 / world.fps);
+  body.setVelocity(dx / travel, dy / travel - lift);
   addHostileTrail(shot);
   return shot;
 }
