@@ -1,4 +1,4 @@
-import { type ComponentProps, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { type ComponentProps, useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type Phaser from 'phaser';
 import { ITEMS, PLANETS } from '../content';
@@ -21,6 +21,13 @@ import './fieldBook.css';
 
 type Panel = 'worlds' | Exclude<UICommand, 'toggleSound'>;
 type Place = 'starmap' | 'planet' | 'room';
+
+// Apply the new chart axes on the resize notification. Deferring this to an
+// ordinary state update can paint portrait targets on a landscape viewport.
+function watchViewport(notify: () => void) {
+  window.addEventListener('resize', notify);
+  return () => window.removeEventListener('resize', notify);
+}
 type PauseTab = Exclude<Panel, 'worlds'>;
 const tabs = [
   { id: 'inventory', name: 'Bag', shape: 'M5 1h6v2h2v2h2v10H1V5h2V3h2zm2 2v2h2V3zM4 8v1h8V8zm0 3v2h8v-2z' },
@@ -208,8 +215,8 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
   const entry = recent && book.earned.includes(recent) ? recent : book.earned[book.earned.length - 1];
   // Keep the journal on the same world during a detour to the bag.
   const [page, setPage] = useState(() => Math.max(0, PLAYABLE.indexOf(state.save.currentPlanet)));
-  const [portrait, setPortrait] = useState(() => innerHeight > innerWidth);
-  const [compact, setCompact] = useState(() => innerWidth < 900 || innerHeight < 510);
+  const portrait = useSyncExternalStore(watchViewport, () => innerHeight > innerWidth);
+  const compact = useSyncExternalStore(watchViewport, () => innerWidth < 900 || innerHeight < 510);
   const [, refresh] = useReducer(n => n + 1, 0);
   const dialog = useRef<HTMLDialogElement>(null);
   const playing = place !== 'starmap';
@@ -248,17 +255,11 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
   }, [panel]);
 
   useEffect(() => {
-    const resize = () => {
-      setPortrait(innerHeight > innerWidth);
-      setCompact(innerWidth < 900 || innerHeight < 510);
-    };
-    window.addEventListener('resize', resize);
     const show = (next: Panel) => setPanel(next);
     game.events.on('ss-panel', show);
     const unsubscribe = state.onChange(refresh);
     return () => {
       game.events.off('ss-panel', show);
-      window.removeEventListener('resize', resize);
       unsubscribe();
     };
   }, [game]);
