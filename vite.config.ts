@@ -17,14 +17,22 @@ function testBackend() {
   return { url, key };
 }
 
-export default defineConfig((): UserConfig => {
+export default defineConfig(({ mode }): UserConfig => {
   const backend = testBackend();
+  // Nicknames stay out of ordinary, hosted and backend-enabled builds.
+  const local = mode === 'playtest' && !backend.url && !process.env.CI &&
+    !process.env.VERCEL && !process.env.VERCEL_ENV && !process.env.GITHUB_WORKFLOW;
+  const crew = local ? process.env.MOON_STORY_CREW?.split(',') : undefined;
+  if (crew && (crew.length !== 2 || crew.some(name => !/^[A-Za-z]{1,10}$/.test(name)))) {
+    throw new Error('Use two short comma-separated call signs.');
+  }
   return {
     base: './',
     // No automatic client exposure, including in Vite's dev import.meta.env.
     envDir: false,
     envPrefix: [],
     define: {
+      'import.meta.env.MOON_CREW': JSON.stringify(crew ?? null),
       'import.meta.env.MOON_BACKEND_URL': JSON.stringify(backend.url),
       'import.meta.env.MOON_BACKEND_KEY': JSON.stringify(backend.key),
     },

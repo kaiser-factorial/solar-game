@@ -143,6 +143,7 @@ export class SecretRoomScene extends Phaser.Scene {
       this.showSolved();
       if (result === 'granted') {
         audio.sfx('orb');
+        this.game.events.emit('ss-signal', secret.id);
         this.game.events.emit('ss-celebrate', { variant: 'sparkles', tone: 'success' });
       }
     } else {

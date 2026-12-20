@@ -11,6 +11,8 @@ import { treasureId } from '../systems/profiles';
 import { canLand, PLAYABLE, UNLOCK_PREREQ } from '../systems/travel';
 import { audio } from '../systems/audio';
 import { setSettingsOpen } from './settingsStore';
+import { storyFor, title, type StoryId } from '../systems/story';
+import { BookLink, StoryBook, StoryRadio } from './Story';
 import { FoodIcon } from './FoodIcon';
 import { TouchControls } from './TouchControls';
 import { FullscreenButton } from './FullscreenButton';
@@ -87,7 +89,9 @@ function Destinations({ land }: { land: (world: string) => void }) {
   </div>;
 }
 
-function Journal({ index, setIndex }: { index: number; setIndex: (index: number) => void }) {
+function Journal({ index, setIndex, entry, open }: {
+  index: number; setIndex: (index: number) => void; entry: StoryId; open: () => void;
+}) {
   const id = PLAYABLE[index];
   const world = PLANETS[id];
   const record = state.save.planets[id];
@@ -97,6 +101,7 @@ function Journal({ index, setIndex }: { index: number; setIndex: (index: number)
   const shards = state.save.orbs;
   const turn = (offset: number) => setIndex((index + offset + PLAYABLE.length) % PLAYABLE.length);
   return <article className="fb-page">
+    <BookLink entry={entry} open={open} />
     <div className="fb-page-turn">
       <button aria-label="Previous world" onClick={() => turn(-1)}>‹</button>
       <Globe id={id} /><h3>{world.name}</h3>
@@ -204,8 +209,18 @@ function Menu() {
   </div>;
 }
 
+// Only the current listening position is transient. Awards reconstruct
+// the entire book after a reload. Never carry a cue across guest switches.
+const radios = new WeakMap<Phaser.Game, { generation: number; introduced: boolean; recent?: StoryId }>();
+
 export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Place; touch: boolean }) {
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [signal, setSignal] = useState<StoryId | null>(null);
+  const [reading, setReading] = useState(false);
+  const book = storyFor(state.save);
+  const receiver = radios.get(game);
+  const recent = receiver?.generation === state.generation ? receiver.recent : undefined;
+  const entry = recent && book.earned.includes(recent) ? recent : book.earned[book.earned.length - 1];
   // Keep the journal on the same world during a detour to the bag.
   const [page, setPage] = useState(() => Math.max(0, PLAYABLE.indexOf(state.save.currentPlanet)));
   const [portrait, setPortrait] = useState(() => innerHeight > innerWidth);
@@ -215,6 +230,36 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
   const rotate = playing && portrait && touch;
   const frozen = !!panel || rotate;
   const tab = playing && !rotate && panel !== 'worlds' ? panel : null;
+  const spread = reading && panel === 'journal' && !rotate;
+
+  useLayoutEffect(() => {
+    if (!playing) return;
+    const receiver = radios.get(game);
+    const radio = receiver?.generation === state.generation ? receiver
+      : { generation: state.generation, introduced: false, recent: undefined };
+    radios.set(game, radio);
+    if (place === 'planet' && state.save.currentPlanet === 'moon' && !radio.introduced &&
+        !storyFor(state.save).earned.includes('moon')) {
+      radio.introduced = true;
+      setSignal('opening');
+    }
+    const receive = (id: StoryId | null) => {
+      if (state.generation !== radio.generation) return;
+      if (id && !storyFor(state.save).earned.includes(id)) return;
+      if (id) radio.recent = id;
+      if (id === 'pluto') {
+        setSignal(null);
+        setReading(true);
+        setPanel('journal');
+      } else setSignal(id);
+    };
+    game.events.on('ss-signal', receive);
+    return () => { game.events.off('ss-signal', receive); };
+  }, [game, place, playing]);
+
+  useLayoutEffect(() => {
+    if (panel !== 'journal') setReading(false);
+  }, [panel]);
 
   useEffect(() => {
     const resize = () => setPortrait(innerHeight > innerWidth);
@@ -255,6 +300,8 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
     const el = dialog.current;
     if (!el || !frozen) return;
     el.showModal();
+    // Opening directly on Pluto runs the child effect before showModal.
+    el.querySelector<HTMLButtonElement>('[data-knock-back]')?.focus({ preventScroll: true });
     const keyboard = (event: KeyboardEvent) => {
       if (event.repeat || rotate || (event.code === 'KeyI' && !playing)) return;
       if (event.code === 'KeyI' || event.code === 'KeyL' || event.code === 'Escape') {
@@ -273,6 +320,8 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
   return <>
     {playing && touch && <TouchControls game={game} place={place} disabled={frozen} />}
     {createPortal(<div className="field-book">
+      {signal && <StoryRadio key={signal} id={signal}
+        clock={game.scene.getScene(place === 'room' ? 'SecretRoom' : 'Planet').time} />}
       {state.saveFailed && !frozen && <div className="fb-warning" data-save-warning role="alert">
         Couldn't save. Check storage and other tabs.
       </div>}
@@ -288,17 +337,19 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
         <FullscreenButton />
         <button onClick={() => setSettingsOpen(true)}>Settings</button>
       </nav>}
-      {frozen && <dialog ref={dialog} className={tab ? 'fb-paused' : undefined} aria-labelledby="fb-title" onCancel={event => {
+      {frozen && <dialog ref={dialog} className={spread ? 'ss-spread' : tab ? 'fb-paused' : undefined} aria-labelledby="fb-title" onCancel={event => {
         event.preventDefault();
         if (!rotate) setPanel(null);
       }}>
         <header>
-          <h2 id="fb-title">{rotate ? 'Turn your screen' : tab ? (practicing() ? 'Practice · unsaved' : 'Game paused')
+          {spread && <PanelButton data-story-back="" activate={() => setReading(false)}>‹ Journal</PanelButton>}
+          <h2 id="fb-title">{spread ? title : rotate ? 'Turn your screen' : tab ? (practicing() ? 'Practice · unsaved' : 'Game paused')
             : panel === 'worlds' ? 'Choose a world' : 'Explorer’s journal'}</h2>
           {!rotate && <PanelButton activate={() => setPanel(null)}>
-            {tab ? 'Resume' : 'Close'}
+            {playing ? 'Resume' : 'Close'}
           </PanelButton>}
         </header>
+        {spread ? <StoryBook earned={book.earned} steps={book.steps} entry={entry} /> : <>
         {tab && <PauseTabs active={tab} select={setPanel} />}
         <div className="fb-content" key={rotate ? 'rotate' : panel}
           id={tab ? 'fb-pane' : undefined} role={tab ? 'tabpanel' : undefined}
@@ -311,10 +362,11 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
                 setPanel(null);
                 game.events.emit('ss-travel', id);
               }} />
-            : panel === 'journal' ? <Journal index={page} setIndex={setPage} />
+            : panel === 'journal' ? <Journal index={page} setIndex={setPage} entry={entry} open={() => setReading(true)} />
             : panel === 'inventory' ? <Bag eat={id => game.events.emit('ss-eat', id)} />
             : <Menu />}
         </div>
+        </>}
       </dialog>}
     </div>, document.body)}
   </>;

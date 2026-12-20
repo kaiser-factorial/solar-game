@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { state } from '../systems/save';
 import { ORB_COLORS } from '../content';
 import { txt, sprinkleStars, toast } from '../systems/ui';
+import { storyFor } from '../systems/story';
 import { audio } from '../systems/audio';
 import { canLand, PLAYABLE, UNLOCK_PREREQ } from '../systems/travel';
 import { isSettingsOpen } from '../react/settingsStore';
@@ -96,6 +97,8 @@ export class StarMapScene extends Phaser.Scene {
 
     // UI chrome
     txt(this, 16, 20, 'MOON SHARD', 20, '#ffe08a').setOrigin(0, 0.5);
+    const story = storyFor(state.save);
+    txt(this, 942, 22, '✦ ' + story.hint, 17, '#ffdd79').setOrigin(1, 0.5);
     const status = () => `Scout ${state.playerName} • ${state.status}`;
     const profile = txt(
       this,

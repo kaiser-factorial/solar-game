@@ -1,6 +1,7 @@
 import { assistedSwordAim } from '../input/swordAim';
 import { publishHint } from '../input/hints';
 import Phaser from 'phaser';
+import { marsEcho } from '../systems/marsEcho';
 import { BALANCE } from '../systems/balance';
 import { mulberry32 } from '../systems/rng';
 import { blocksReturnPath, generateHeights, generateCave, maxJumpTiles } from '../systems/terrain';
@@ -147,6 +148,7 @@ export class PlanetScene extends Phaser.Scene {
       this.decorateCave(cols, groundTop, ceiling, accent);
     }
 
+    const pads: { x: number; y: number; width: number }[] = [];
     // --- floating platforms (surface only — caves get their verticality from
     //     the tube corridors). stepsAbove is scaled to THIS planet's actual jump
     //     reach — a fixed "3-5 tiles up" would be unreachable on a heavy planet
@@ -163,6 +165,7 @@ export class PlanetScene extends Phaser.Scene {
             let highestTop = H;
             for (let c = i; c < i + width && c < cols; c++) highestTop = Math.min(highestTop, groundTop(c));
             const platformY = highestTop - stepsAbove * TILE;
+            if (this.planetId === 'mars') pads.push({ x: i * TILE, y: platformY, width: width * TILE });
             for (let c = i; c < i + width && c < cols; c++) {
               const img = this.ground.create(c * TILE + TILE / 2, platformY, 'tile') as Phaser.Physics.Arcade.Image;
               img.setDisplaySize(TILE, TILE).setTint(groundCol).refreshBody();
@@ -187,6 +190,7 @@ export class PlanetScene extends Phaser.Scene {
     this.scout = this.trip.participant(this.trip.planet, this.controls);
     const texKey = ensurePlayerTexture(this, this.scout.character);
     this.player = new Player(this, this.spawnPoint.x, this.spawnPoint.y, texKey, this.scout.progress);
+    if (pads.length) marsEcho(this, this.player, pads);
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
 
     // --- collectibles (seeded placement) ---
@@ -959,6 +963,7 @@ export class PlanetScene extends Phaser.Scene {
       const bonus = state.save.hearts.max > oldMax ? '  +1 ♥' : '';
       this.banner(`${this.def.name.toUpperCase()} SHARD GET!${bonus}`, ORB_COLORS[this.planetId]);
       this.relocateRocket(orbX);
+      if (result === 'granted') this.game.events.emit('ss-signal', this.planetId);
       toast(this, 'Your ride is here! Tap Fly or press E.');
     });
   }
@@ -1068,6 +1073,7 @@ export class PlanetScene extends Phaser.Scene {
     if (this.boss?.active) {
       if (!this.boss.awake && this.player.x > this.arenaX) {
         this.boss.wake(time);
+        this.game.events.emit('ss-signal', null);
         if (this.boss.duel) this.clearShots();
         audio.sfx('boss');
         audio.music(BOSS_TRACK[this.planetId] ?? 'boss-rumble'); // battle music kicks in
