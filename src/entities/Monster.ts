@@ -26,6 +26,10 @@ export class Monster extends Phaser.Physics.Arcade.Sprite {
   private nextTurnAt = 0;
   private nextActionAt = 0;
   private homeY = 0;
+  private nextHopAt = 0;
+  private hopVelocityX = 0;
+  private staggered = false;
+  private recoverAt = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number, def: MonsterDef, tint: number) {
     super(scene, x, y, TEXTURE_BY_BEHAVIOR[def.behavior] ?? 'blob');
@@ -51,13 +55,13 @@ export class Monster extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  act(time: number, player: Player): void {
+  act(time: number, player: Player, ground?: Phaser.Physics.Arcade.StaticGroup): void {
     const body = this.body as Phaser.Physics.Arcade.Body | null;
     if (!body || !this.active) return;
     switch (this.def.behavior) {
       case 'wander':
       case 'chase':
-        this.groundMove(time, body, player);
+        this.groundMove(time, body, player, ground);
         break;
       case 'fly':
         this.flyMove(time, body);
@@ -74,7 +78,24 @@ export class Monster extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  private groundMove(time: number, body: Phaser.Physics.Arcade.Body, player: Player): void {
+  private groundMove(
+    time: number, body: Phaser.Physics.Arcade.Body, player: Player, ground?: Phaser.Physics.Arcade.StaticGroup
+  ): void {
+    // hit() may run in a physics callback before this turn. Start recovery
+    // on the planet's combat clock so sleeping scenes don't skip the pause.
+    if (this.staggered) {
+      this.staggered = false;
+      this.recoverAt = time + BALANCE.hitstunMs;
+      this.nextHopAt = Math.max(this.nextHopAt, time + 500);
+    }
+    if (time < this.recoverAt) return;
+    // Hold the takeoff direction until landing. The step can zero horizontal
+    // velocity on the way up, so keep pressing toward it until the feet clear.
+    if (this.hopVelocityX && (!body.blocked.down || body.velocity.y < 0)) {
+      body.setVelocityX(this.hopVelocityX);
+      return;
+    }
+    this.hopVelocityX = 0;
     const chasing =
       this.def.behavior === 'chase' &&
       Math.abs(player.x - this.x) < BALANCE.monsterAggroRange &&
@@ -87,8 +108,47 @@ export class Monster extends Phaser.Physics.Arcade.Sprite {
       else this.dir = Math.random() < 0.5 ? -1 : 1;
       this.nextTurnAt = time + 1400 + Math.random() * 1600;
     }
-    body.setVelocityX(this.dir * this.def.speed * (chasing ? 1.5 : 1));
     this.setFlipX(this.dir < 0);
+    const blocked = this.dir > 0 ? body.blocked.right : body.blocked.left;
+    if (chasing && ground && blocked && body.blocked.down && body.velocity.y === 0 && time >= this.nextHopAt) {
+      this.tryLedgeHop(time, body, ground);
+    }
+    body.setVelocityX(this.hopVelocityX || this.dir * this.def.speed * (chasing ? 1.5 : 1));
+  }
+
+  /** Only step up one tile. Query the same terrain group we collide with,
+   * excluding pickups and portal sensors that also have static bodies. */
+  private tryLedgeHop(time: number, body: Phaser.Physics.Arcade.Body, ground: Phaser.Physics.Arcade.StaticGroup): void {
+    this.nextHopAt = time + 250; // Avoid querying a blocked route every frame.
+    const tile = BALANCE.tile;
+    const clearance = 10;
+    const peak = tile + clearance;
+    const gravity = body.world.gravity.y + body.gravity.y;
+    const top = body.top - peak - 3;
+    if (gravity <= 0 || top < body.world.bounds.top) return;
+
+    // Sweep the current footprint and the landing column, inset to avoid
+    // counting adjacent tiles on stairs. Reject high walls and low ceilings.
+    const left = body.left - (this.dir < 0 ? tile : 0);
+    const solids = this.scene.physics.overlapRect(left + 1, top, body.width + tile - 2, body.bottom - top - 1, false, true);
+    let step = false;
+    for (const block of solids) {
+      if (!block.enable || !ground.contains(block.gameObject)) continue;
+      const rise = body.bottom - block.top;
+      if (rise > tile + 0.5) return;
+      if (Math.abs(rise - tile) < 0.5) step = true;
+    }
+    if (!step) return;
+
+    // Arcade applies gravity before moving each frame. Compensate half a
+    // step so every planet gets a short arc, with longer airtime on the Moon.
+    const dt = 1 / body.world.fps;
+    body.setVelocityY(-Math.sqrt(2 * gravity * peak) - gravity * dt / 2);
+    // Limit low-gravity travel to the column we checked for headroom.
+    const aboveStep = 2 * Math.sqrt(2 * clearance / gravity);
+    const speed = (tile - 6) / (aboveStep + 2 * dt);
+    this.hopVelocityX = this.dir * Math.min(this.def.speed * 1.5, speed);
+    this.nextHopAt = time + 950;
   }
 
   /** Drifts side to side at a fixed altitude, ignoring gravity entirely. */
@@ -149,6 +209,10 @@ export class Monster extends Phaser.Physics.Arcade.Sprite {
   hit(fromX: number, damage = 1): boolean {
     this.hp -= damage;
     const body = this.body as Phaser.Physics.Arcade.Body;
+    if (this.def.behavior === 'chase') {
+      this.hopVelocityX = 0;
+      this.staggered = true;
+    }
     body.setVelocity(this.x < fromX ? -180 : 180, -160);
     this.scene.tweens.add({ targets: this, alpha: 0.3, yoyo: true, duration: 60, repeat: 2 });
     return this.hp <= 0;
