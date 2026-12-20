@@ -5,6 +5,7 @@ import { ITEMS, PLANETS } from '../content';
 import type { UICommand } from '../contracts/game';
 import { getActiveInput } from '../input/manager';
 import { MOON_LABELS, MOON_SECRETS } from '../rooms/moon';
+import { practicing } from '../systems/levelCode';
 import { state } from '../systems/save';
 import { treasureId } from '../systems/profiles';
 import { canLand, PLAYABLE, UNLOCK_PREREQ } from '../systems/travel';
@@ -216,7 +217,7 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
         event.preventDefault();
         if (!rotate) setPanel(null);
       }}>
-        <header><h2 id="fb-title">{rotate ? 'Turn your screen' : panel && titles[panel]}</h2>
+        <header><h2 id="fb-title">{rotate ? 'Turn your screen' : panel === 'pause' && practicing() ? 'Practice · unsaved' : panel && titles[panel]}</h2>
           {!rotate && <DismissButton close={() => setPanel(null)}>Close</DismissButton>}
         </header>
         <div className="fb-content" key={rotate ? 'rotate' : panel}>
@@ -232,6 +233,7 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
             : panel === 'inventory' ? <Bag eat={id => game.events.emit('ss-eat', id)} />
             : <div className="fb-options">
                 <DismissButton close={() => setPanel(null)}>Resume</DismissButton>
+                {practicing() && <button onClick={() => location.reload()}>End practice</button>}
                 <button onClick={() => setPanel('inventory')}>Bag</button>
                 <button onClick={() => setPanel('journal')}>Journal</button>
                 <button onClick={() => audio.toggle()}>Sound {audio.enabled ? 'on' : 'off'}</button>

@@ -2,6 +2,7 @@ import { useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } f
 import { createPortal } from 'react-dom';
 import type Phaser from 'phaser';
 import { THEMES, useTheme } from 'puxel';
+import { practicing } from '../systems/levelCode';
 import { state } from '../systems/save';
 import { audio } from '../systems/audio';
 import { signOutUser } from '../lib/supabase';
@@ -78,7 +79,8 @@ function SettingsDialog({ game }: { game: Phaser.Game }) {
 
   async function switchPlayer() {
     setSwitching(true);
-    if (state.authed) await signOutUser();
+    if (practicing()) state.loadLocal();
+    else if (state.authed) await signOutUser();
     setSettingsOpen(false);
     game.scene.getScenes(true).forEach(scene => {
       if (scene.scene.key !== 'Boot') game.scene.stop(scene.scene.key);
@@ -104,7 +106,7 @@ function SettingsDialog({ game }: { game: Phaser.Game }) {
             <p role="status">{state.status}</p>
           </section>
           <button type="button" className="scout-switch" disabled={switching} onClick={switchPlayer}>
-            {switching ? 'Switching…' : state.authed ? 'Sign out' : 'Switch player'}
+            {switching ? 'Switching…' : practicing() ? 'End practice' : state.authed ? 'Sign out' : 'Switch player'}
           </button>
           <button type="button" role="switch" aria-label="Sound" aria-checked={audio.enabled}
             className="scout-sound" disabled={switching} onClick={() => audio.toggle()}>

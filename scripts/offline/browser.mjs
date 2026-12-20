@@ -50,7 +50,10 @@ export async function runCase(site, name, viewport, test) {
     await page.setRequestInterception(true);
     page.on('request', request => {
       const u = new URL(request.url());
-      if (u.href === site.url.href && request.resourceType() === 'document') {
+      // Puppeteer may include a client-only fragment when reloading the
+      // intercepted index. Serve the same local HTML without a network fetch.
+      u.hash = '';
+      if (u.href === site.url.href && request.method() === 'GET' && request.resourceType() === 'document') {
         return request.respond({ body: site.body, contentType: 'text/html; charset=utf-8',
           headers: { 'Content-Security-Policy': policy } });
       }

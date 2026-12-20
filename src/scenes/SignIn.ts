@@ -2,7 +2,11 @@ import Phaser from 'phaser';
 import { state, type Character } from '../systems/save';
 import { exportGuest, previewGuest } from '../systems/profiles';
 import { configured, signInWithNamePin, signOutUser } from '../lib/supabase';
+import { levelId, startPractice } from '../systems/levelCode';
+import { PLANETS } from '../content';
 import { sprinkleStars } from '../systems/ui';
+
+const allowCodes = (import.meta.env.DEV || import.meta.env.MODE === 'playtest') && !configured();
 
 // Keep the form outside Phaser's FIT transform so touch targets retain their CSS size.
 const style = `
@@ -83,6 +87,17 @@ export class SignInScene extends Phaser.Scene {
       this.button('ss-back', 'Back', () => this.showHome());
       return;
     }
+    if (allowCodes) {
+      const openLink = () => {
+        const code = levelId(/^#level=([a-zA-Z]+)$/.exec(location.hash)?.[1] ?? '');
+        if (!code || this.pending || state.temporary) return false;
+        this.showLevelCode(code.toUpperCase());
+        return true;
+      };
+      window.addEventListener('hashchange', openLink);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener('hashchange', openLink));
+      if (openLink()) return;
+    }
     this.showHome();
     if (state.warning) this.message(state.warning);
   }
@@ -151,7 +166,7 @@ export class SignInScene extends Phaser.Scene {
     });
     if (!state.authed && !state.temporary) {
       if (configured()) this.button('ss-online', 'Sign in', () => this.showLogin(''));
-      this.saveFiles(true);
+      this.extraActions(true);
     }
   }
 
@@ -185,15 +200,48 @@ export class SignInScene extends Phaser.Scene {
       this.scene.start('CharacterCreator', { guestName: name() || 'Scout' });
     }).className = this.actions.querySelector('#ss-continue') ? '' : 'primary';
     if (configured()) this.button('ss-online', 'Sign in', () => this.showLogin(name()));
-    this.saveFiles(false);
+    this.extraActions(false);
     this.message('Guest games stay in this browser.');
   }
 
-  private saveFiles(canExport: boolean): void {
+  private extraActions(canExport: boolean): void {
+    if (allowCodes) this.button('ss-code', 'Level code', () => this.showLevelCode(''));
     this.button('ss-files', 'Save files', () => {
       this.screen('<h2>Save files</h2><p class="subtle">Move a scout between browsers. Importing creates a separate scout.</p>');
       this.transferButtons(canExport);
       this.button('ss-back', 'Back', () => this.showHome());
+    });
+  }
+
+  private showLevelCode(code: string): void {
+    if (!allowCodes) return;
+    this.screen(`<h2>Level code</h2><p class="subtle">Practice without saving. Your scout stays safe.</p>
+      <input id="ss-level" aria-label="Planet code" maxlength="12" placeholder="Planet name" autocapitalize="characters" autocomplete="off">`);
+    const input = this.actions.querySelector<HTMLInputElement>('#ss-level')!;
+    input.value = code.slice(0, 12);
+    const clearLink = () => {
+      if (location.hash.startsWith('#level=')) history.replaceState(history.state, '', location.pathname + location.search);
+    };
+    const go = this.button('ss-practice', 'Start practice', () => {
+      if (!levelId(input.value)) {
+        this.message('Try a planet name like MOON or EARTH.');
+        return;
+      }
+      clearLink();
+      this.scene.start('Planet', { planetId: startPractice(input.value) });
+    });
+    go.className = 'primary';
+    const preview = () => {
+      const id = levelId(input.value);
+      go.textContent = id ? 'Practice · ' + PLANETS[id].name : 'Start practice';
+      this.message(!id && input.value ? 'Try a planet name like MOON or EARTH.' : '');
+    };
+    input.oninput = preview;
+    input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) go.click(); };
+    preview();
+    this.button('ss-back', 'Back', () => {
+      clearLink();
+      this.showHome();
     });
   }
 
