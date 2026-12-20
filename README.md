@@ -12,6 +12,12 @@ Choose **Play as guest**, pick a suit and select **Blast Off**. Open **Worlds** 
 - **Keyboard** — Move and aim with arrows or WASD. Space jumps. Up and W also jump. Swing with X or J, use E near a door or rocket and fire with B after finding the Spaceblaster. F eats a snack. I opens the bag, L opens the journal, Esc pauses and M toggles sound.
 - **Progress** — Blast Off saves a new guest in this browser on this site. Back cancels a draft. Use Continue to return to a scout and Save files for manual backups. Use Switch player in Settings to return to the lobby. Choose New player for a separate scout. Export a copy before changing browsers or sites. Import creates a new guest. Old local saves are backed up during migration. The default build has no online sign-in or cloud sync.
 
+## Your first two shards
+
+On the Moon, watch for the arrows and jump over the Moonster. When the shield cracks, move close and swing. On Earth, face the striped knot, cut it with your sword, then strike the flower before the vine grows back. Pick up the shard to bring the rocket over. Spiky rocks with trails hurt your scout.
+
+To try a particular planet without changing a save, use an [offline practice build](scripts/offline/README.md), choose **Level code** and enter its name. Choose **End practice** in Pause to return to the lobby.
+
 ## Build and test
 
 Use Node 22 and the lockfile. The workstation's `dev` launcher reports the local URL after a successful HTTP response.

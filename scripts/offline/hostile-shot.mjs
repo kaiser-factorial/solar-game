@@ -2,6 +2,7 @@
 // Exercise Phaser's real fixed steps in an offline page, without a game server.
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { chrome } from './browser.mjs';
 import puppeteer from 'puppeteer-core';
 import earth from '../../content/planets/earth.json' with { type: 'json' };
 import jupiter from '../../content/planets/jupiter.json' with { type: 'json' };
@@ -15,9 +16,8 @@ const { outputFiles } = await build({
   ` },
 });
 
-assert(process.env.MOON_CHROME, 'Set MOON_CHROME to a Chrome or Chromium executable.');
 const browser = await puppeteer.launch({
-  executablePath: process.env.MOON_CHROME, headless: 'shell',
+  executablePath: chrome(), headless: 'shell',
   args: ['--disable-background-networking', ...(process.env.MOON_SINGLE_PROCESS === '1'
     ? ['--single-process', '--in-process-gpu'] : [])],
 });

@@ -34,7 +34,7 @@ npm_config_offline=true npm_config_update_notifier=false MOON_QA_URL=http://loca
 
 Set `MOON_CHROME` to an absolute executable path if auto-detection misses your browser. For a restricted Mac environment with Chrome Headless Shell, `MOON_SINGLE_PROCESS=1` enables the single-process software rendering fallback. Reserve it for the trusted local build. Stop the foreground launcher with Ctrl-C and discard only the temporary directory it printed.
 
-The browser run expects eleven passing cases in a Chromium browser with the Fullscreen API enabled.
+The browser run expects thirteen passing cases in a Chromium browser with the Fullscreen API enabled.
 
 | Script | Cases | Coverage and limits |
 |---|---:|---|
@@ -42,7 +42,8 @@ The browser run expects eleven passing cases in a Chromium browser with the Full
 | `save-recovery.mjs` | 2 | Reject a write to a disposable profile during a Jupiter weapon or Moon treasure pickup. Check that the pickup remains, restore storage, collect once and reload. Positions are staged. |
 | `exploration.mjs` | 2 | Revisit a stone, swing at a gate, climb both rooms with real input, open the journal, check the sleeping planet, leave and return after reload. The phone case uses three concurrent contacts and a synthetic Spaceblaster. The approach to each door is staged. |
 | `touch.mjs` | 1 | At 568 × 320, simulate a visibility change while moving and again in the journal. Check reach, facing and touch captions on both sides of a chamber visit. |
-| `display.mjs` | 2 | Enter fullscreen on the document root, check all 16 creator targets for overlap at 568 × 255 and the map at 320 × 568, test Settings and sound, turn to landscape, simulate a rejected request and resume. Verify that an unsupported device can play without the button. Check Back, Save files and Continue with an existing profile. |
+| `display.mjs` | 3 | Enter fullscreen on the document root, check all 16 creator targets for overlap at 568 × 255 and the map at 320 × 568, test Settings and sound, turn to landscape, simulate a rejected request and resume. Verify that an unsupported device can play without the button. Check Back, Save files and Continue with an existing profile, conflicting taps, storage denial and selection retry. |
+| `hostile-shot.mjs` | 1 | Run 36 stationary, sidestep and wall cases in a separate offline Phaser scene with Earth and Jupiter gravity. |
 | `levels.mjs` | 1 | Confirm regular builds ignore level links and leave saved guests alone. In practice mode, check all ten worlds and their prerequisite wins. |
 
 ### Optional level shortcuts
