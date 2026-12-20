@@ -198,6 +198,10 @@ async function journal(page, gate, stone) {
     const found = await page.$$eval('.fb-gems [data-found="true"]', gems => gems.map(g => g.title));
     assert.deepEqual(found, ['Stone ' + ordinal + ' found']);
   }
+  await press(page, 'dialog[open] [data-open-story]');
+  await page.waitForSelector('[data-story-page="' + gate.id + '"]', { visible: true });
+  await press(page, '[data-story-back]');
+  await page.waitForSelector('.fb-secrets');
   await press(page, 'dialog[open] header button');
   await until(page, 'Resume from journal', () => window.__game.scene.isActive('SecretRoom'));
 }

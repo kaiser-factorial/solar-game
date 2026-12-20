@@ -12,6 +12,14 @@ Choose **Play as guest**, pick a suit and select **Blast Off**. Open **Worlds** 
 - **Keyboard** — Move and aim with arrows or WASD. Space jumps. Up and W also jump. Swing with X or J, use E near a door or rocket and fire with B after finding the Spaceblaster. F eats a snack. I opens the bag, L opens the journal, Esc pauses and M toggles sound.
 - **Progress** — Blast Off saves a new guest in this browser on this site. Back cancels a draft. Use Continue to return to a scout and Save files for manual backups. Use Switch player in Settings to return to the lobby. Choose New player for a separate scout. Export a copy before changing browsers or sites. Import creates a new guest. Old local saves are backed up during migration. The default build has no online sign-in or cloud sync.
 
+## The Star That Knocked Back
+
+Copy the knock. Add a sound. Watch for a star that knows how to play.
+
+Keep moving as the two explorers talk on the Moon. Each new shard reveals another illustrated page. Open **Journal → The Star That Knocked Back** on the map or from Pause to flip through your discoveries and replay their signals. Follow the hint on the star map. Try a landing on a floating ledge on Mars.
+
+The eight worlds along the outward route tell the whole story. The two Moon chambers, Venus and Mercury have extra clues. Collect the Pluto shard, then tap **Knock back!** or press a jump or sword key to take your turn. You can close the page and come back to it later. The story reads existing victories and chamber rewards, including older saves. It never needs a microphone or a rhythm test.
+
 ## Your first two shards
 
 On the Moon, watch for the arrows and jump over the Moonster. When the shield cracks, move close and swing. On Earth, face the striped knot, cut it with your sword, then strike the flower before the vine grows back. Pick up the shard to bring the rocket over. Spiky rocks with trails hurt your scout.

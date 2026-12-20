@@ -32,7 +32,7 @@ if (process.argv[2] !== '--fixture') {
   const optIn = { ...pair, MOON_TEST_PROJECT_REF: ref };
   const setEnv = env => {
     for (const name of [...Object.keys(optIn), 'VERCEL_ENV', 'GITHUB_WORKFLOW']) delete process.env[name];
-    Object.assign(process.env, { VITE_MISTRAL_API_KEY: 'private_process_value',
+    Object.assign(process.env, { MOON_STORY_CREW: 'First,Second', VITE_MISTRAL_API_KEY: 'private_process_value',
       VITE_SUPABASE_KEY_EXTRA: 'private_prefix_value', ...env });
   };
 
@@ -40,6 +40,7 @@ if (process.argv[2] !== '--fixture') {
     assert.doesNotMatch(code, /private_(file|process|prefix)_value|VITE_MISTRAL|VITE_SUPABASE_KEY_EXTRA/);
     if (!enabled) assert.doesNotMatch(code, /supabase\.co|sb_publishable_/);
     const probe = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+    assert.equal(probe.exposed.MOON_CREW, null);
     assert.equal(probe.SUPABASE_URL, enabled ? url : '');
     assert.equal(probe.SUPABASE_KEY, enabled ? key : '');
     assert.deepEqual(Object.keys(probe.exposed).filter(k => k.startsWith('VITE_')), []);
@@ -64,6 +65,15 @@ if (process.argv[2] !== '--fixture') {
     await verify([built].flat().at(0).output[0].code, enabled);
     console.log('PASS dev transform and build', label);
   }
+  for (const [env, expected] of [
+    [{}, ['First', 'Second']], [optIn, null], [{ VERCEL_ENV: 'preview' }, null],
+    [{ GITHUB_WORKFLOW: 'Hosted' }, null],
+  ]) {
+    setEnv(env);
+    const config = await resolveConfig({ ...options, mode: 'playtest' }, 'build');
+    assert.deepEqual(JSON.parse(config.define['import.meta.env.MOON_CREW']), expected);
+  }
+  console.log('PASS private crew only in local offline playtest builds');
   for (const override of [
     { VITE_SUPABASE_URL: '' }, { VITE_SUPABASE_KEY: '' },
     { VITE_SUPABASE_URL: 'https://another.example.invalid' },
