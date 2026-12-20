@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import type Phaser from 'phaser';
 import {
   ThemeProvider,
@@ -13,6 +14,7 @@ import {
 import { state } from '../systems/save';
 import { getScene, subscribeScene } from './sceneStore';
 import { FieldBook } from './FieldBook';
+import { FullscreenButton } from './FullscreenButton';
 import { SettingsPanel } from './SettingsPanel';
 import { CharacterCreatorPanel } from './CharacterCreatorPanel';
 
@@ -35,6 +37,7 @@ export function GameOverlay({ game }: { game: Phaser.Game }) {
   // useSyncExternalStore (not useState+useEffect) because 'ss-scene' can fire
   // before a React effect would have subscribed — see sceneStore.ts.
   const scene = useSyncExternalStore(subscribeScene, getScene);
+  const lobbyDisplay = scene === 'signin' && document.getElementById('ss-display');
   const [hearts, setHearts] = useState(() => ({ ...state.save.hearts }));
   const [hasBlaster, setHasBlaster] = useState(() => state.hasBlaster());
   const [celebration, setCelebration] = useState<Celebration | null>(null);
@@ -161,7 +164,11 @@ export function GameOverlay({ game }: { game: Phaser.Game }) {
             </span>
           </div>
         )}
+        {lobbyDisplay && createPortal(<FullscreenButton />, lobbyDisplay)}
         {scene === 'creator' && <CharacterCreatorPanel game={game} />}
+        {scene === 'creator' && createPortal(
+          <div className="ss-creator-display"><FullscreenButton /></div>, document.body
+        )}
         {celebration && (
           <GlobalAnimation
             key={celebration.id}

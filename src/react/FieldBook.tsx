@@ -11,6 +11,7 @@ import { canLand, PLAYABLE, UNLOCK_PREREQ } from '../systems/travel';
 import { audio } from '../systems/audio';
 import { setSettingsOpen } from './settingsStore';
 import { TouchControls } from './TouchControls';
+import { FullscreenButton } from './FullscreenButton';
 import './fieldBook.css';
 
 type Panel = 'worlds' | Exclude<UICommand, 'toggleSound'>;
@@ -209,6 +210,7 @@ export function FieldBook({ game, place }: { game: Phaser.Game; place: Place }) 
       {!playing && !panel && <nav className="fb-tools" aria-label="Star map">
         <button onClick={() => setPanel('worlds')}>Worlds</button>
         <button onClick={() => setPanel('journal')}>Journal</button>
+        <FullscreenButton />
         <button onClick={() => setSettingsOpen(true)}>Settings</button>
       </nav>}
       {frozen && <dialog ref={dialog} aria-labelledby="fb-title" onCancel={event => {
@@ -222,7 +224,7 @@ export function FieldBook({ game, place }: { game: Phaser.Game; place: Place }) 
           {state.saveFailed && <p className="fb-save-help" role="alert">
             Couldn't save. Check storage and other tabs. If a pickup stays on screen, step away and come back to try again.
           </p>}
-          {rotate ? <p>Turn your device sideways to play. Your adventure is paused.</p>
+          {rotate ? <><p>Turn your device sideways to play. Your adventure is paused.</p><FullscreenButton /></>
             : panel === 'worlds' ? <Destinations land={id => {
                 setPanel(null);
                 game.events.emit('ss-travel', id);
@@ -234,6 +236,7 @@ export function FieldBook({ game, place }: { game: Phaser.Game; place: Place }) 
                 <button onClick={() => setPanel('inventory')}>Bag</button>
                 <button onClick={() => setPanel('journal')}>Journal</button>
                 <button onClick={() => audio.toggle()}>Sound {audio.enabled ? 'on' : 'off'}</button>
+                <FullscreenButton />
               </div>}
         </div>
       </dialog>}

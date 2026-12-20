@@ -53,18 +53,20 @@ export class SignInScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.game.events.emit('ss-scene', 'signin');
     sprinkleStars(this);
     this.pending = false;
     const lobby = this.lobby = document.createElement('div');
     lobby.id = 'ss-lobby';
     lobby.innerHTML = `<style>${style}</style><section>
       <h1>MOON SHARD</h1>
+      <div id="ss-display"></div>
       <nav id="ss-main" aria-label="Choose a scout"></nav>
       <p id="ss-msg" class="subtle" role="status"></p>
     </section>`;
     this.actions = lobby.querySelector('nav')!;
     document.body.appendChild(lobby);
+    // The overlay can now mount its fullscreen button in the lobby.
+    this.game.events.emit('ss-scene', 'signin');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => lobby.remove());
     this.showHome();
     this.message(state.warning);
