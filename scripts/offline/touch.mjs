@@ -68,7 +68,9 @@ await runCase(site, 'app switch, held touch, reach, facing, chamber hints and re
     await hint('Enter');
     await tap('[data-control="interact"]');
     await hint('Exit');
-    await tap('[data-control="journal"]');
+    assert.deepEqual(await page.$$eval('.ss-tools button', buttons => buttons.map(b => b.dataset.control)), ['pause']);
+    await tap('[data-control="pause"]');
+    await tap('dialog[open] [role="tab"]::-p-text(Journal)');
     await page.waitForSelector('.fb-secrets');
     await switchApps();
     assert.ok(await page.$('dialog[open] .fb-secrets'), 'Switching apps replaced the journal');

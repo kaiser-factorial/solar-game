@@ -183,7 +183,12 @@ function awarded(save, gate, stone) {
 }
 
 async function journal(page, gate, stone) {
-  await action(page, 'journal', 'KeyL');
+  if (page.viewport().hasTouch) {
+    await press(page, control('pause'));
+    await press(page, 'dialog[open] [role="tab"]::-p-text(Journal)');
+  } else {
+    await page.keyboard.press('KeyL');
+  }
   await page.waitForSelector('dialog[open] .fb-secrets', { visible: true });
   const entry = await page.$$eval('.fb-secrets section', (sections, name) =>
     sections.find(s => s.querySelector('strong').textContent === name)?.querySelector('p').textContent, gate.name);
