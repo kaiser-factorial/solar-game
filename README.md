@@ -8,7 +8,7 @@ The [original design](PLAN.md) and [Christmas release direction](moon-shard-chri
 
 Choose **Play as guest**, pick a suit and select **Blast Off**. Open **Worlds** to land on the Moon. Beat its boss to reach Earth. From there, visit Venus and Mercury or head toward Mars, Jupiter and the outer worlds. Look for glints along the way. Check the journal for clues about places worth revisiting.
 
-- **Phone or tablet** — Tap the ⛶ button for fullscreen where supported. On a planet or in a secret room, tap **Pause** for **Bag**, **Journal** and **Menu**. Pick a snack by its picture in Bag. Menu includes sound and fullscreen. **Resume** returns to play from any tab. Turn sideways to play. Hold left or right and tap Jump or Sword. When a forward swing would miss, touch controls help aim at enemies above or below you. The door button lights up with Fly, Enter or Exit. The map's Settings menu includes a guide to the icons.
+- **Phone or tablet** — Tap the ⛶ button for fullscreen where supported. On a planet or in a secret room, tap **Pause** for **Bag**, **Journal** and **Menu**. Pick a snack by its picture in Bag. Menu includes sound and fullscreen. **Resume** returns to play from any tab. Turn sideways to play. Hold left or right and tap Jump or Sword. When a forward swing would miss, touch controls help aim at enemies above or below you. Near the rocket, tap **Fly**. Near a doorway, the same button shows **Enter** or **Exit**. The map's Settings menu includes a guide to the icons.
 - **Keyboard** — Move and aim with arrows or WASD. Space jumps. Up and W also jump. Swing with X or J, use E near a door or rocket and fire with B after finding the Spaceblaster. F eats a snack. I opens the bag, L opens the journal, Esc pauses and M toggles sound.
 - **Progress** — Blast Off saves a new guest in this browser on this site. Back cancels a draft. Use Continue to return to a scout and Save files for manual backups. Use Switch player in Settings to return to the lobby. Choose New player for a separate scout. Export a copy before changing browsers or sites. Import creates a new guest. Old local saves are backed up during migration. The default build has no online sign-in or cloud sync.
 
@@ -19,6 +19,12 @@ Copy the knock. Add a sound. Watch for a star that knows how to play.
 Keep moving as the two explorers talk on the Moon. Each new shard reveals another illustrated page. Open **Journal → The Star That Knocked Back** on the map or from Pause to flip through your discoveries and replay their signals. Follow the hint on the star map. Try a landing on a floating ledge on Mars.
 
 The eight worlds along the outward route tell the whole story. The two Moon chambers, Venus and Mercury have extra clues. Collect the Pluto shard, then tap **Knock back!** or press a jump or sword key to take your turn. You can close the page and come back to it later. The story reads existing victories and chamber rewards, including older saves. It never needs a microphone or a rhythm test.
+
+## Crossing the crystal caverns
+
+Look for glowing edges on the Moon, Mars, Jupiter and Pluto. Hold a direction, jump toward a floating pad, then let go of the direction when you’re above the pad. You can jump through from underneath. Mars rings when you land. Take short hops on Jupiter and give yourself time to drift down on Pluto.
+
+A miss puts you back on the side you started from with your finds and hearts intact. If you’re still holding the arrow, jump again or release it to start moving. On return visits to cleared worlds your rocket can pick you up at either end of the level.
 
 ## Your first two shards
 

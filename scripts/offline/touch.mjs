@@ -35,8 +35,22 @@ await runCase(site, 'app switch, held touch, reach, facing, chamber hints and re
     await tap('#ss-guest');
     await tap('button::-p-text(BLAST OFF)');
     await tap('.fb-tools button::-p-text(Worlds)');
+    // The bank shortcut must not move a real guest, even in a playtest build.
+    await page.evaluate(() => history.replaceState(null, '', '?crossing=1'));
     await tap('[aria-label="Land on Moon"]');
     await hint('Fly');
+    const launch = await page.$eval('[data-hint="Fly"]', button => {
+      const world = window.__game.scene.getScene('Planet');
+      const box = button.getBoundingClientRect();
+      return {
+        caption: parseFloat(getComputedStyle(button.querySelector('span')).fontSize),
+        size: Math.min(box.width, box.height),
+        keyboardHint: world.rocketHint.visible,
+        atRocket: Math.abs(world.rocketX - world.player.x) < 60,
+      };
+    });
+    assert.ok(launch.atRocket && !launch.keyboardHint);
+    assert.ok(launch.caption >= 16 && launch.size >= 48, 'Small touch flight cue');
     assert.deepEqual(await page.$$eval('.ss-pad button', list => list.map(el => el.dataset.control)),
       ['left', 'right']);
     assert.ok(await page.$('[data-control="jump"]'));
