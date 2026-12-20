@@ -57,7 +57,8 @@ export class HUDScene extends Phaser.Scene {
       return;
     }
     this.bossBar.setVisible(true);
-    this.bossBar.add(txt(this, 480, 66, info.name, 18, '#ff9e9e'));
+    this.bossBar.add(txt(this, 480, 64, info.name, 21, '#fff2bf')
+      .setBackgroundColor('#14112f').setFontStyle('bold').setPadding(12, 3));
     this.bossBar.add(this.add.rectangle(480, 88, 404, 16, 0x30122a));
     const w = Math.max(0, 400 * (info.hp / info.max));
     this.bossBar.add(this.add.rectangle(280 + w / 2, 88, w, 12, 0xff3355));

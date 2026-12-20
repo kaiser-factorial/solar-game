@@ -48,6 +48,8 @@ export interface MonsterDef {
 export type BossSpecialType = 'rockThrow' | 'projectileBarrage' | 'groundPound' | 'summonMinions';
 
 export interface BossDef {
+  /** Introductory fights replace the shared charge/special loop. */
+  encounter?: 'lunar-charge' | 'vine-knot';
   id: string;
   name: string;
   hp: number;

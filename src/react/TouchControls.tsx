@@ -60,7 +60,7 @@ export function TouchControls({ game, place, disabled = false }: Props) {
 
   function button(control: Control) {
     const [label, shape] = buttons[control];
-    const target = hint === 'Sword' ? 'attack' : hint === 'Blast' ? 'blast' : 'interact';
+    const target = hint === 'Jump' ? 'jump' : hint === 'Sword' ? 'attack' : hint === 'Blast' ? 'blast' : 'interact';
     const caption = target === control && hint ? hint : undefined;
     return (
       <button

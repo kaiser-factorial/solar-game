@@ -107,7 +107,8 @@ export class Monster extends Phaser.Physics.Arcade.Sprite {
     body.setVelocityX(Math.sin(time / 600) * this.def.speed * 0.4);
     body.setVelocityY((this.homeY - this.y) * 4);
     this.setFlipX(player.x < this.x);
-    if (time > this.nextActionAt) {
+    if (time > this.nextActionAt &&
+        Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y) <= BALANCE.monsterAggroRange) {
       this.nextActionAt = time + (this.def.actionCooldownMs ?? 2400);
       this.scene.events.emit('monster-special', { type: 'shoot', x: this.x, y: this.y, targetX: player.x, targetY: player.y });
     }

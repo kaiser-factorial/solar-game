@@ -15,6 +15,7 @@ import type { InputIntent } from '../input/types';
 import { Player } from '../entities/Player';
 import { Monster } from '../entities/Monster';
 import { Boss } from '../entities/Boss';
+import { launchHostileShot } from '../entities/HostileShot';
 import { Debris } from '../entities/Debris';
 import { txt, sprinkleStars, toast } from '../systems/ui';
 import { audio, type TrackName } from '../systems/audio';
@@ -57,6 +58,7 @@ export class PlanetScene extends Phaser.Scene {
   private rocketSprite!: Phaser.GameObjects.Image;
   private spawnPoint = { x: 0, y: 0 };
   private arenaX = 0;
+  private farWall?: Phaser.GameObjects.Rectangle;
   private arenaWall?: Phaser.GameObjects.Rectangle;
   private arenaSpawn = { x: 0, y: 0 };
   private rocketHint!: Phaser.GameObjects.Text;
@@ -64,6 +66,8 @@ export class PlanetScene extends Phaser.Scene {
   private rejected = new Set<Phaser.Physics.Arcade.Image>();
   private treasureComplete = false;
   private debris!: Phaser.Physics.Arcade.Group;
+  private pendingShard = false;
+  private framingReward = false;
   private bossRocks!: Phaser.Physics.Arcade.Group;
   private contactSafeUntil = new WeakMap<Phaser.GameObjects.GameObject, number>();
   private swordHitSafeUntil = new WeakMap<Phaser.GameObjects.GameObject, number>();
@@ -78,6 +82,9 @@ export class PlanetScene extends Phaser.Scene {
     // Phaser reuses this scene. Cleared planets skip boss creation entirely,
     // so drop the previous visit's objects before registering any colliders.
     this.boss = null;
+    this.pendingShard = false;
+    this.framingReward = false;
+    this.farWall = undefined;
     this.arenaWall = undefined;
     this.activeBanner = undefined;
     this.elapsed = 0;
@@ -257,12 +264,15 @@ export class PlanetScene extends Phaser.Scene {
     // --- boss (skipped if already beaten) ---
     this.arenaX = (cols - 24) * TILE;
     if (!state.save.planets[this.planetId]?.bossDefeated && !state.save.orbs.includes(this.planetId)) {
-      this.boss = new Boss(this, (cols - 8) * TILE, groundTop(cols - 8) - 70, def.boss, accent);
+      // Keep both tutorial fights above the movement and sword controls.
+      const farEdge = def.boss.encounter ? this.arenaX + 432 : (cols - 3) * TILE;
+      const spawn = def.boss.encounter ? farEdge : (cols - 8) * TILE;
+      this.boss = new Boss(this, spawn, groundTop(cols - 8) - 70, def.boss, accent);
       this.boss.setCollideWorldBounds(true);
       // Confine to the flat arena — it never jumps, so if it wandered into
       // the bumpy overworld terrain it could get physically wedged against
       // a step and never reach the player again.
-      this.boss.setArenaBounds(this.arenaX, (cols - 3) * TILE);
+      this.boss.setArenaBounds(this.arenaX, farEdge);
     }
 
     // --- hazards: debris (data-driven per planet). 'fall' rains from the top,
@@ -278,6 +288,7 @@ export class PlanetScene extends Phaser.Scene {
         delay: hz.intervalMs,
         loop: true,
         callback: () => {
+          if (this.quietArena()) return;
           const cam = this.cameras.main;
           const mode =
             hz.direction === 'mixed'
@@ -315,22 +326,21 @@ export class PlanetScene extends Phaser.Scene {
         if (!this.player) return;
         switch (payload.type) {
           case 'rockThrow':
-            this.spawnRock(payload.x, payload.y, this.player.x, this.player.y, accent);
+            launchHostileShot(this, this.bossRocks, payload.x, payload.y, this.player.x, this.player.y);
             break;
           case 'projectileBarrage': {
-            const baseAngle = Math.atan2(
-              (payload.targetY ?? this.player.y) - payload.y,
-              (payload.targetX ?? this.player.x) - payload.x
-            );
+            const dx = (payload.targetX ?? this.player.x) - payload.x;
+            const dy = (payload.targetY ?? this.player.y) - payload.y;
+            const baseAngle = Math.atan2(dy, dx);
+            const range = Math.max(1, Math.hypot(dx, dy));
             const spread = Phaser.Math.DegToRad(BALANCE.bossBarrageSpreadDeg);
             for (const off of [-spread, 0, spread]) {
               const a = baseAngle + off;
-              this.spawnRock(
+              launchHostileShot(this, this.bossRocks,
                 payload.x,
                 payload.y,
-                payload.x + Math.cos(a) * 200,
-                payload.y + Math.sin(a) * 200,
-                accent
+                payload.x + Math.cos(a) * range,
+                payload.y + Math.sin(a) * range
               );
             }
             break;
@@ -365,8 +375,9 @@ export class PlanetScene extends Phaser.Scene {
     this.onVisitEvent(
       'monster-special',
       (payload: { type: string; x: number; y: number; targetX: number; targetY: number }) => {
+        if (this.quietArena()) return;
         if (payload.type === 'shoot') {
-          this.spawnRock(payload.x, payload.y, payload.targetX, payload.targetY, accent);
+          launchHostileShot(this, this.bossRocks, payload.x, payload.y, payload.targetX, payload.targetY);
         } else if (payload.type === 'drop-flame') {
           // A flame falls straight down and joins the debris group, so it
           // already collides with the ground, overlaps (and damages) the
@@ -493,12 +504,13 @@ export class PlanetScene extends Phaser.Scene {
         }
         return;
       }
-      if (this.isPlayerProtectedFrom(mon)) return;
+      if (this.quietArena() || this.isPlayerProtectedFrom(mon)) return;
       this.hurtPlayer(mon.def.damage, mon.x);
     });
     if (this.boss) {
       this.physics.add.overlap(this.player, this.boss, () => {
-        if (this.boss?.awake && !this.isPlayerProtectedFrom(this.boss)) {
+        if (this.boss?.awake && (this.boss.duel
+          ? this.boss.duel.contact() : !this.isPlayerProtectedFrom(this.boss))) {
           this.hurtPlayer(def.boss.damage, this.boss.x);
         }
       });
@@ -615,19 +627,6 @@ export class PlanetScene extends Phaser.Scene {
     deb.launch();
   }
 
-  /** One rock arcing toward (targetX, targetY) — shared by rockThrow and projectileBarrage. */
-  private spawnRock(x: number, y: number, targetX: number, targetY: number, tint: number): void {
-    const dx = targetX - x;
-    const dy = targetY - y;
-    const dist = Math.max(1, Math.hypot(dx, dy));
-    const rock = this.physics.add.image(x, y, 'debris').setTint(tint).setDepth(6);
-    const body = rock.body as Phaser.Physics.Arcade.Body;
-    body.setAllowGravity(true);
-    body.setVelocity((dx / dist) * BALANCE.bossRockSpeed, (dy / dist) * BALANCE.bossRockSpeed - 160);
-    this.tweens.add({ targets: rock, angle: 360, duration: 500, repeat: -1 });
-    this.bossRocks.add(rock);
-  }
-
   /** A boss entering its toughest phase drops a grabbable comeback powerup. */
   private spawnMidFightPowerup(x: number, y: number): void {
     const orb = this.physics.add.image(x, y, 'orb').setTint(0xffe066).setDepth(6);
@@ -646,7 +645,18 @@ export class PlanetScene extends Phaser.Scene {
     });
   }
 
+  private quietArena(): boolean {
+    return (this.pendingShard && this.player.x >= this.arenaX - 96) || !!(this.boss?.awake && this.boss.duel);
+  }
+
+  private clearShots(): void {
+    for (const group of [this.debris, this.bossRocks]) {
+      for (const shot of group.getChildren().slice()) shot.destroy();
+    }
+  }
+
   private hurtPlayer(damage: number, fromX: number): void {
+    if (this.pendingShard && this.quietArena()) return;
     const result = this.player.hurt(damage, fromX, this.elapsed);
     if (result === 'hit') audio.sfx('hurt');
     if (result === 'dead') {
@@ -655,8 +665,10 @@ export class PlanetScene extends Phaser.Scene {
       // While the arena is sealed for a boss fight, respawn INSIDE it — sending
       // the player back to the far landing pad would strand them on the wrong
       // side of the wall and soft-lock the fight.
-      const respawn = this.arenaWall ? this.arenaSpawn : this.spawnPoint;
-      this.banner(this.arenaWall ? 'OUCH! try again!' : 'OUCH! back to the rocket...', 0xff6666);
+      const respawn = this.arenaWall || this.pendingShard ? this.arenaSpawn : this.spawnPoint;
+      this.banner(this.pendingShard ? 'Back to your shard!' : this.arenaWall ? 'OUCH! try again!' : 'OUCH! back to the rocket...', 0xff6666);
+      this.clearShots();
+      this.player.protectUntil(this.elapsed + 2400);
       this.player.setPosition(respawn.x, respawn.y);
       this.player.setVelocity(0, 0);
       this.scout.progress.healFull(); // kid-friendly: keep everything, try again
@@ -679,12 +691,32 @@ export class PlanetScene extends Phaser.Scene {
     this.physics.add.collider(this.player, wall);
     this.tweens.add({ targets: wall, alpha: 0.34, yoyo: true, repeat: -1, duration: 650 });
     this.arenaWall = wall;
+    if (this.boss?.duel) {
+      // Show the whole windup from the instant the scout crosses the line.
+      // In FIT mode the full-height view can pan away from the opponent.
+      const camera = this.cameras.main;
+      camera.stopFollow();
+      camera.centerOn(this.physics.world.bounds.width - camera.width / 2, H / 2);
+      const right = this.arenaX + 490;
+      const limit = this.add.rectangle(right, H / 2, 12, H, this.accentColor, 0.16).setDepth(2);
+      limit.setStrokeStyle(2, this.accentColor, 0.65);
+      this.physics.add.existing(limit, true);
+      this.physics.add.collider(this.player, limit);
+      this.farWall = limit;
+      if (body.right > right - 6) body.reset(right - 24, this.player.y);
+    }
     // A safe re-entry point on the flat arena floor for mid-fight deaths.
     const arenaCol = Math.min(this.heights.length - 1, Math.floor(this.arenaX / TILE) + 4);
     this.arenaSpawn = { x: this.arenaX + 70, y: H - this.heights[arenaCol] * TILE - 60 };
   }
 
   private openArena(): void {
+    if (this.farWall) {
+      this.farWall.destroy();
+      this.farWall = undefined;
+      // Keep the shard in frame until pickup or a deliberate walk back.
+      this.framingReward = true;
+    }
     this.arenaWall?.destroy();
     this.arenaWall = undefined;
   }
@@ -744,7 +776,7 @@ export class PlanetScene extends Phaser.Scene {
 
   private hitBossWithSlash(slash: Phaser.Physics.Arcade.Image, boss: Boss): void {
     const hits = this.slashHits<Boss>(slash);
-    if (hits.has(boss) || !boss.active) return;
+    if (!boss.active || !boss.awake || (boss.duel && !boss.duel.open) || hits.has(boss)) return;
     hits.add(boss);
     if (!this.canTakeSwordHit(boss)) return;
     this.protectPlayerFrom(boss);
@@ -763,6 +795,10 @@ export class PlanetScene extends Phaser.Scene {
 
   private scanSlashHits(slash: Phaser.Physics.Arcade.Image): void {
     this.portals.scan(slash);
+    const boss = this.boss;
+    if (boss?.awake && boss.duel?.slash(slash.body as Phaser.Physics.Arcade.Body, this.elapsed)) {
+      this.hitBossWithSlash(slash, boss);
+    }
     // Snapshot the list first: a killing blow here calls mon.destroy(), which
     // removes it from this.monsters mid-iteration. Phaser's Set.iterate caches
     // the length, so a same-scan removal makes it read an undefined entry on the
@@ -877,6 +913,9 @@ export class PlanetScene extends Phaser.Scene {
   private bossDefeated(): void {
     if (!this.boss) return;
     const boss = this.boss;
+    boss.duel?.destroy();
+    this.pendingShard = true;
+    this.clearShots();
     this.boss = null;
     this.game.events.emit('ss-boss', null);
     this.openArena(); // fight's over — drop the barrier, restore the calm theme
@@ -907,6 +946,8 @@ export class PlanetScene extends Phaser.Scene {
         return;
       }
       if (result !== 'granted' && result !== 'already-owned') return;
+      this.pendingShard = false;
+      this.player.protectUntil(this.elapsed + 2500);
       const orbX = orb.x;
       orb.destroy();
       audio.sfx('orb');
@@ -974,6 +1015,10 @@ export class PlanetScene extends Phaser.Scene {
     for (const item of this.rejected) {
       if (!item.active || !this.physics.overlap(this.player, item)) this.rejected.delete(item);
     }
+    if (this.framingReward && (!this.pendingShard || this.player.x < this.arenaX - 96)) {
+      this.framingReward = false;
+      this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
+    }
     const frame = this.controls.sample(this.game.loop.frame);
     if (this.handleUI(frame.ui)) return;
     const intent: InputIntent = {
@@ -994,7 +1039,6 @@ export class PlanetScene extends Phaser.Scene {
     // fly home
     const nearRocket = Math.abs(this.player.x - this.rocketX) < 60;
     this.rocketHint.setVisible(nearRocket);
-    publishHint(this, nearRocket ? 'Fly' : this.portals.actionHint());
     if (intent.interact && nearRocket) {
       state.save.currentPlanet = '';
       state.touch();
@@ -1012,14 +1056,17 @@ export class PlanetScene extends Phaser.Scene {
     if (this.boss?.active) {
       if (!this.boss.awake && this.player.x > this.arenaX) {
         this.boss.wake(time);
+        if (this.boss.duel) this.clearShots();
         audio.sfx('boss');
         audio.music(BOSS_TRACK[this.planetId] ?? 'boss-rumble'); // battle music kicks in
         this.game.events.emit('ss-boss', { name: this.def.boss.name, hp: this.boss.hp, max: this.boss.maxHp });
-        this.banner(`${this.def.boss.name}!!`, 0xff6666);
+        if (!this.boss.duel) this.banner(`${this.def.boss.name}!!`, 0xff6666);
         this.sealArena();
       }
       this.boss.act(time, this.player);
     }
+
+    publishHint(this, this.boss?.duel?.hint ?? (nearRocket ? 'Fly' : this.portals.actionHint()));
 
     // sweep any debris/rocks that missed the ground collider and fell out of the
     // world — plus horizontal debris that has flown clear off the sides.

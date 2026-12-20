@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 
 // Planet sleeps during a chamber visit. Its hint must never replace the
 // chamber's exit, even if both scenes exist and one of them wakes up.
-type Hint = 'Fly' | 'Sword' | 'Blast' | 'Enter' | 'Exit' | null;
+type Hint = 'Fly' | 'Jump' | 'Sword' | 'Blast' | 'Enter' | 'Exit' | null;
 const hints = new WeakMap<Phaser.Scene, Hint>();
 
 export function getHint(scene: Phaser.Scene): Hint {

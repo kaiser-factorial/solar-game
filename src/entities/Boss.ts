@@ -1,3 +1,4 @@
+import { EarlyBossFight } from './EarlyBossFight';
 import Phaser from 'phaser';
 import { BALANCE } from '../systems/balance';
 import type { BossDef, BossSpecialType } from '../content';
@@ -6,7 +7,7 @@ import { ensureBossTexture } from '../systems/textures';
 
 /**
  * Walks at you; telegraphs (flashing pause), then charges — the baseline
- * every boss has. On top of that, bosses can define `specials` (cycled
+ * used after the two tutorial encounters. On top of that, bosses can define `specials` (cycled
  * round-robin on a cooldown), extra `phases` (2 = one enrage at 50% hp,
  * 3 = also a mid-escalation at ~66%), and `minionMonsterId`/`maxMinions`
  * for periodic reinforcements. See content.ts for the full schema.
@@ -16,6 +17,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   hp: number;
   maxHp: number;
   awake = false;
+  duel?: EarlyBossFight;
   private mode: 'walk' | 'telegraph' | 'charge' | 'pound-up' | 'pound-fall' = 'walk';
   private modeUntil = 0;
   private chargeDir = 1;
@@ -75,6 +77,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
    * against a step it has no way to climb (it never jumps over terrain).
    */
   setArenaBounds(minX: number, maxX: number): void {
+    if (this.def.encounter) this.duel = new EarlyBossFight(this, this.def.encounter, minX, maxX);
     this.arenaMinX = minX;
     this.arenaMaxX = maxX;
   }
@@ -82,6 +85,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   wake(time: number): void {
     if (this.awake) return;
     this.awake = true;
+    this.duel?.start(time);
     this.modeUntil = time + 1800;
     this.nextSpecialAt = time + BALANCE.bossRockCooldownMs;
     this.nextMinionAt = time + BALANCE.bossMinionCooldownMs;
@@ -118,6 +122,10 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
     const hpFraction = this.hp / this.maxHp;
     const newPhase = this.phaseFor(hpFraction);
     if (newPhase > this.phase) this.escalate(newPhase);
+    if (this.duel) {
+      this.duel.update(time, player, this.phase);
+      return;
+    }
     const phaseMult = 1 + (this.phase - 1) * 0.35; // 1.0 / 1.35 / 1.7 across phases 1/2/3
     const speed = this.def.speed * phaseMult;
 
@@ -229,7 +237,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite {
   hit(fromX: number, damage = 1): boolean {
     this.hp -= damage;
     const body = this.body as Phaser.Physics.Arcade.Body;
-    body.velocity.x += this.x < fromX ? -60 : 60;
+    if (!this.duel) body.velocity.x += this.x < fromX ? -60 : 60;
     this.scene.tweens.add({ targets: this, alpha: 0.4, yoyo: true, duration: 50, repeat: 1 });
     return this.hp <= 0;
   }
