@@ -448,13 +448,12 @@ export class PlanetScene extends Phaser.Scene {
       this.hitMonsterWithSlash(slash, mon);
     });
     if (this.boss) {
-      this.physics.add.overlap(this.slashes, this.boss, (s, b) => {
+      // Phaser calls sprite-vs-group handlers with the sprite first even
+      // when the group was registered first. Keep this order explicit so
+      // hit tracking lives on the swing and only a spent bolt is destroyed.
+      this.physics.add.overlap(this.boss, this.slashes, (_boss, s) => {
         const slash = this.arcadeObject<Phaser.Physics.Arcade.Image>(s);
-        void b;
-        const boss = this.boss;
-        if (!boss) return;
-        if (!boss.active) return;
-        this.hitBossWithSlash(slash, boss);
+        if (slash.active && this.boss) this.hitBossWithSlash(slash, this.boss);
       });
     }
     // Blaster bolt overlaps — reuse the melee damage helpers so powered damage,
@@ -470,8 +469,7 @@ export class PlanetScene extends Phaser.Scene {
       bolt.destroy();
     });
     if (this.boss) {
-      this.physics.add.overlap(this.bolts, this.boss, (bo, b) => {
-        void b;
+      this.physics.add.overlap(this.boss, this.bolts, (_boss, bo) => {
         const bolt = this.arcadeObject<Phaser.Physics.Arcade.Image>(bo);
         const boss = this.boss;
         if (!bolt.active || !boss || !boss.active) return;
