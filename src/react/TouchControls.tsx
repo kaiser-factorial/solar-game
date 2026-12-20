@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type Phaser from 'phaser';
 import { getHint } from '../input/hints';
@@ -12,6 +12,7 @@ const hasBlaster = () => state.hasBlaster();
 
 // Small two-tone silhouettes stay distinct even without the button colors.
 const arrow = 'M9 3h6v4h4v4h3v4h-7v6H9v-6H2v-4h3V7h4Z';
+const rocket = 'M10 1h4v2h2v3h2v6h2v3h2v5h-4v-3H6v3H2v-5h2v-3h2V6h2V3h2ZM10 6v4h4V6ZM9 19h6v3h-2v2h-2v-2H9Z';
 type TouchControl = Exclude<Control, 'up' | 'down' | 'inventory' | 'journal' | 'toggleSound'>;
 const buttons: Record<TouchControl, [label: string, shape: string]> = {
   left: ['Move left', arrow],
@@ -39,6 +40,11 @@ export function TouchControls({ game, place, disabled = false }: Props) {
   const hint = useSyncExternalStore(subscribeHint, () =>
     getHint(game.scene.getScene(place === 'room' ? 'SecretRoom' : 'Planet')));
   const equipped = useSyncExternalStore(onProgress, hasBlaster);
+  // Mirror the actual layout, including mouse/touch switches on hybrids.
+  useLayoutEffect(() => {
+    game.registry.set('ss-touch-controls', true);
+    return () => { game.registry.remove('ss-touch-controls'); };
+  }, [game]);
   useEffect(() => {
     if (disabled) getActiveInput(game)?.reset('menu');
   }, [game, disabled]);
@@ -48,11 +54,12 @@ export function TouchControls({ game, place, disabled = false }: Props) {
     const [label, shape] = buttons[control];
     const target = hint === 'Jump' ? 'jump' : hint === 'Sword' ? 'attack' : hint === 'Blast' ? 'blast' : 'interact';
     const caption = target === control && hint ? hint : undefined;
+    const fly = caption === 'Fly';
     return (
       <button
         type="button"
-        aria-label={label}
-        aria-description={caption}
+        aria-label={fly ? 'Fly to star map' : label}
+        aria-description={fly ? undefined : caption}
         data-control={control}
         data-hint={caption}
         onContextMenu={(event) => event.preventDefault()}
@@ -72,7 +79,7 @@ export function TouchControls({ game, place, disabled = false }: Props) {
         }}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d={shape} fill="currentColor" fillRule="evenodd" />
+          <path d={fly ? rocket : shape} fill="currentColor" fillRule="evenodd" />
         </svg>
         {caption && <span aria-hidden="true">{caption}</span>}
       </button>
