@@ -30,7 +30,7 @@ export class CharacterCreatorScene extends Phaser.Scene {
     this.ch = !guestName && state.character ? { ...state.character } : { ...DEFAULT_CHARACTER };
 
     txt(this, 480, 60, 'Make your scout!', 36, '#ffe08a');
-    txt(this, 250, 136, `Scout ${guestName ?? state.playerName}`, 20, '#9fb0d8');
+    txt(this, 250, 128, `Scout ${guestName ?? state.playerName}`, 20, '#9fb0d8');
     this.preview = this.add.image(250, 300, ensurePlayerTexture(this, this.ch)).setScale(4.5);
     this.tweens.add({ targets: this.preview, y: 292, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.inOut' });
 
