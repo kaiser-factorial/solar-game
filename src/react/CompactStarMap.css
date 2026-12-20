@@ -1,0 +1,156 @@
+/* The chart lives in the Field Book portal above the small FIT canvas.
+   Leave the existing viewport toolbar in front, including its safe area. */
+.field-book .cm-map {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+  user-select: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    calc(76px + max(10px, env(safe-area-inset-bottom))) max(10px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at 10% 70%, #152c54, transparent 53%),
+    radial-gradient(ellipse at 92% 28%, #231d56, transparent 56%), #060d23;
+}
+.cm-sky, .cm-route {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.cm-sky { z-index: -1; }
+.cm-log, .cm-chart { width: min(100%, 1100px); position: relative; }
+.cm-log {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-areas: "scout hint" "scout score";
+  align-items: center;
+  row-gap: 3px;
+  padding: 3px 10px 9px;
+  border-bottom: 2px solid #435587;
+  background: #080d2580;
+}
+.cm-scout { grid-area: scout; display: flex; gap: 10px; align-items: center; }
+.cm-scout svg { width: 36px; flex: none; }
+.cm-scout strong, .cm-scout span { display: block; min-width: 0; }
+.cm-scout strong {
+  font-size: clamp(16px, 2.5vw, 20px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--mint);
+}
+.cm-scout span span { color: #c8d8fb; font: 550 14px/1.2 system-ui, sans-serif; }
+.cm-hint {
+  grid-area: hint;
+  text-align: right;
+  color: var(--gold);
+  text-shadow: 0 2px #461e4a;
+  font-size: clamp(14px, 2.25vw, 20px);
+  line-height: 1.12;
+}
+.cm-score {
+  grid-area: score;
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--ice);
+}
+.cm-score span { display: flex; gap: 7px; }
+.cm-score i {
+  width: 8px;
+  height: 8px;
+  border: 1px solid #8fafe4;
+  transform: rotate(45deg);
+}
+.cm-score i[data-found=true] { background: var(--gold); border-color: #fff3cb; }
+.cm-chart {
+  flex: 1;
+  min-height: 103px;
+  container-type: size;
+}
+.field-book .cm-map button.cm-world:is(:enabled, :disabled) {
+  --globe: clamp(32px, 25cqh, 66px);
+  position: absolute;
+  transform: translate(-50%, calc(-1 * var(--globe) / 2));
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: start;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  width: min(17%, 112px);
+  font-size: clamp(14px, 2.1vw, 18px);
+  line-height: 1.2;
+  -webkit-tap-highlight-color: transparent;
+}
+.cm-map button.cm-world:disabled svg { opacity: 1; }
+.cm-map button.cm-world:disabled .cm-planet > svg:first-child { opacity: .85; }
+.cm-planet {
+  flex: none;
+  position: relative;
+  display: block;
+  width: var(--globe);
+  height: var(--globe);
+  background: var(--night);
+  border-radius: 50%;
+}
+.cm-planet > svg:first-child { width: 100%; height: 100%; overflow: visible; }
+.cm-badge {
+  position: absolute;
+  right: -6px;
+  top: -2px;
+  background: var(--night);
+  width: clamp(16px, 8cqh, 22px);
+  height: auto;
+  box-shadow: 0 0 0 2px var(--night);
+}
+.cm-name {
+  padding: 1px 5px;
+  background: var(--night);
+  color: #e0ecff;
+  white-space: nowrap;
+}
+.cm-world:enabled .cm-planet { box-shadow: 0 0 0 2px var(--gold), 0 0 16px #ffcb4d88; }
+.cm-world:enabled .cm-name { color: var(--night); background: var(--gold); }
+.cm-world:enabled[data-shard=true] .cm-planet { box-shadow: 0 0 0 2px var(--mint); }
+.cm-world:enabled[data-shard=true] .cm-name { background: var(--mint); }
+.cm-world:enabled:is(:hover, :focus-visible) .cm-name { background: white; }
+.cm-world:enabled:is(:hover, :focus-visible) .cm-planet { box-shadow: 0 0 0 3px white; }
+.cm-map[data-tall=true] .cm-chart { min-height: 290px; }
+.field-book .cm-map[data-tall=true] button.cm-world:is(:enabled, :disabled) {
+  width: min(35%, 116px);
+  --globe: clamp(32px, 11cqh, 78px);
+  font-size: clamp(14px, 2.5vw, 18px);
+}
+@media (max-width: 539px) {
+  .cm-log {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "scout score" "hint hint";
+    padding-inline: 4px;
+    row-gap: 8px;
+  }
+  .cm-hint { text-align: center; font-size: 15px; }
+  .cm-scout { gap: 7px; }
+  .cm-scout svg { width: 30px; }
+  .cm-score { flex-direction: column; gap: 5px; }
+  .cm-score span { gap: 4px; }
+  .cm-score i { width: 5px; height: 5px; }
+}
+@media (max-height: 295px) {
+  .field-book .cm-map { padding-top: max(4px, env(safe-area-inset-top)); }
+  .cm-log { padding-block: 0 4px; row-gap: 2px; }
+  .cm-scout svg { width: 28px; }
+}
+@media (max-width: 369px) {
+  .field-book .fb-tools button { padding-inline: 6px; }
+}
