@@ -34,7 +34,7 @@ npm_config_offline=true npm_config_update_notifier=false MOON_QA_URL=http://loca
 
 Set `MOON_CHROME` to an absolute executable path if auto-detection misses your browser. For a restricted Mac environment with Chrome Headless Shell, `MOON_SINGLE_PROCESS=1` enables the single-process software rendering fallback. Reserve it for the trusted local build. Stop the foreground launcher with Ctrl-C and discard only the temporary directory it printed.
 
-The browser run expects 26 passing cases in a Chromium browser with the Fullscreen API enabled.
+The browser run expects 27 passing cases in a Chromium browser with the Fullscreen API enabled.
 
 | Script | Cases | Coverage and limits |
 |---|---:|---|
@@ -51,6 +51,7 @@ The browser run expects 26 passing cases in a Chromium browser with the Fullscre
 | `story.mjs` | 2 | Move and pause during the Moon opening. Follow a synthetic guest’s mixed legacy wins through the book. Stage a Mars landing and the last HP of the Pluto fight, reject a shard write, retry and answer by touch. Replay after reload by keyboard. |
 | `levels.mjs` | 1 | Confirm regular builds ignore level links and leave saved guests alone. In practice mode, check all ten worlds and their prerequisite wins. |
 | `crossings.mjs` | 4 | Use unpowered guests and the map. Stage each near bank, cross all seven pads in both directions by keyboard, compare jump height with gravity and check eight safe returns while holding movement. |
+| `compact-map.mjs` | 1 | Measure text and hit targets at 568 × 255, 320 × 568 and 844 × 390. Check locked worlds, tap to travel, then switch to desktop orbits. |
 | `return-flight.mjs` | 3 | Stage the last cliff on cleared Mars, Jupiter and Uranus. Walk into the arena on touch, board the rocket and compare the saved guest before and after the trip. |
 
 ### Optional call signs
@@ -65,7 +66,7 @@ To start at a crossing in a temporary practice session, use `?crossing=1#level=m
 
 Select **Level code** and enter a planet name such as `EARTH`. A link ending in `#level=earth` opens the same confirmation. The run is temporary. It starts at the landing site with the prerequisite bosses cleared. Pause and select **End practice** to return to the regular save. No player identity or save data is included in a link.
 
-For slow software rendering, `MOON_QA_RENDERER=canvas` runs just the two-boss case on Phaser’s Canvas fallback. The default lets Phaser choose. Either path still uses the real physics clock, touch inputs, damage and profile writes in a fresh offline browser.
+For slow software rendering, `MOON_QA_RENDERER=canvas` runs the two-boss, crossing and return-flight cases on Phaser’s Canvas fallback. The default lets Phaser choose. Either path still uses the real physics clock, touch inputs, damage and profile writes in a fresh offline browser.
 
 Run `npm test` separately for input, migration, guest and account isolation, visit ownership, terrain, room definitions and build configuration. The auth guard repeats selected profile cases in an isolated process with a simulated SDK. The historical `scripts/authtest.mjs` command now runs that guard with no live mode. Passing these checks does not verify a backend. Test app suspension, multitouch, rotation, system gestures, cutouts and sound separately on physical phones and tablets.
 

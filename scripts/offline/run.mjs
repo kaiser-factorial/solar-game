@@ -30,15 +30,18 @@ async function mapReady(page) {
 }
 
 async function land(page, id) {
-  const [x, y] = await page.evaluate(id => {
-    const map = window.__game.scene.getScene('StarMap');
-    const point = map.positions[id];
-    const rect = document.querySelector('canvas').getBoundingClientRect();
-    return [rect.left + point.x * rect.width / map.scale.width,
-      rect.top + point.y * rect.height / map.scale.height];
-  }, id);
-  if (page.viewport().hasTouch) await page.touchscreen.tap(x, y);
-  else await page.mouse.click(x, y);
+  if (page.viewport().hasTouch) {
+    await press(page, '[data-compact-map] [data-world="' + id + '"]');
+  } else {
+    const [x, y] = await page.evaluate(id => {
+      const map = window.__game.scene.getScene('StarMap');
+      const point = map.positions[id];
+      const rect = document.querySelector('canvas').getBoundingClientRect();
+      return [rect.left + point.x * rect.width / map.scale.width,
+        rect.top + point.y * rect.height / map.scale.height];
+    }, id);
+    await page.mouse.click(x, y);
+  }
   await until(page, 'Could not land on ' + id, id => {
     const { scene } = window.__game;
     return scene.isActive('HUD') && scene.getScene('Planet').planetId === id;

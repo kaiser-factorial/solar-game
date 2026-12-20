@@ -6,7 +6,7 @@ The [original design](PLAN.md) and [Christmas release direction](moon-shard-chri
 
 ## Start a local adventure
 
-Choose **Play as guest**, pick a suit and select **Blast Off**. Open **Worlds** to land on the Moon. Beat its boss to reach Earth. From there, visit Venus and Mercury or head toward Mars, Jupiter and the outer worlds. Look for glints along the way. Check the journal for clues about places worth revisiting.
+Choose **Play as guest**, pick a suit and select **Blast Off**. Tap **Moon** on the small-screen chart or open **Worlds** to choose a destination. Beat its boss to reach Earth. From there, visit Venus and Mercury or head toward Mars, Jupiter and the outer worlds. Look for glints along the way. Check the journal for clues about places worth revisiting.
 
 - **Phone or tablet** — Tap the ⛶ button for fullscreen where supported. On a planet or in a secret room, tap **Pause** for **Bag**, **Journal** and **Menu**. Pick a snack by its picture in Bag. Menu includes sound and fullscreen. **Resume** returns to play from any tab. Turn sideways to play. Hold left or right and tap Jump or Sword. When a forward swing would miss, touch controls help aim at enemies above or below you. Near the rocket, tap **Fly**. Near a doorway, the same button shows **Enter** or **Exit**. The map's Settings menu includes a guide to the icons.
 - **Keyboard** — Move and aim with arrows or WASD. Space jumps. Up and W also jump. Swing with X or J, use E near a door or rocket and fire with B after finding the Spaceblaster. F eats a snack. I opens the bag, L opens the journal, Esc pauses and M toggles sound.
