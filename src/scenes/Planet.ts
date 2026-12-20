@@ -5,7 +5,7 @@ import { marsEcho } from '../systems/marsEcho';
 import { BALANCE } from '../systems/balance';
 import { mulberry32 } from '../systems/rng';
 import { crossingFor, type Crossing } from '../systems/crossings';
-import { practicing } from '../systems/levelCode';
+import { crossingPractice } from '../systems/levelCode';
 import { blocksReturnPath, generateHeights, generateCave, maxJumpTiles } from '../systems/terrain';
 import { state } from '../systems/save';
 import { PLANETS, ORB_COLORS, hexToInt, type PlanetDef } from '../content';
@@ -195,7 +195,10 @@ export class PlanetScene extends Phaser.Scene {
     this.scout = this.trip.participant(this.trip.planet, this.controls);
     const texKey = ensurePlayerTexture(this, this.scout.character);
     this.player = new Player(this, this.spawnPoint.x, this.spawnPoint.y, texKey, this.scout.progress);
-    if (this.planetId === 'mars') marsEcho(this, this.player, [...pads, ...this.crossing?.pads ?? []]);
+    if (this.planetId === 'mars') {
+      if (this.crossing) pads.push(...this.crossing.pads);
+      marsEcho(this, this.player, pads);
+    }
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
 
     // --- collectibles (seeded placement) ---
@@ -273,7 +276,7 @@ export class PlanetScene extends Phaser.Scene {
     }
 
     this.crossing?.mount(this, this.player, this.monsters);
-    const startAtBank = practicing() && new URLSearchParams(location.search).get('crossing') === '1';
+    const startAtBank = this.crossing && crossingPractice();
     if (this.crossing && startAtBank) {
       (this.player.body as Phaser.Physics.Arcade.Body).reset(this.crossing.left - 52, this.crossing.bankY - 26);
       this.cameras.main.centerOn(this.player.x, H / 2);
@@ -573,7 +576,7 @@ export class PlanetScene extends Phaser.Scene {
     });
 
     this.scene.launch('HUD', { planetId: this.planetId });
-    if (!(this.crossing && startAtBank)) this.banner(def.name.toUpperCase(), hexToInt(def.palette.accent));
+    if (!startAtBank) this.banner(def.name.toUpperCase(), hexToInt(def.palette.accent));
     audio.music(this.planetId as TrackName);
     state.flush();
   }

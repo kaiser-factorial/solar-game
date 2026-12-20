@@ -5,7 +5,7 @@ import { ITEMS, PLANETS } from '../content';
 import type { UICommand } from '../contracts/game';
 import { getActiveInput } from '../input/manager';
 import { MOON_LABELS, MOON_SECRETS } from '../rooms/moon';
-import { practicing } from '../systems/levelCode';
+import { crossingPractice, practicing } from '../systems/levelCode';
 import { state } from '../systems/save';
 import { treasureId } from '../systems/profiles';
 import { canLand, PLAYABLE, UNLOCK_PREREQ } from '../systems/travel';
@@ -238,7 +238,7 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
     const radio = receiver?.generation === state.generation ? receiver
       : { generation: state.generation, introduced: false, recent: undefined };
     radios.set(game, radio);
-    if (place === 'planet' && state.save.currentPlanet === 'moon' && !radio.introduced &&
+    if (place === 'planet' && state.save.currentPlanet === 'moon' && !radio.introduced && !crossingPractice() &&
         !storyFor(state.save).earned.includes('moon')) {
       radio.introduced = true;
       setSignal('opening');
