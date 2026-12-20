@@ -79,8 +79,7 @@ function Destinations({ land }: { land: (world: string) => void }) {
   </div>;
 }
 
-function Journal() {
-  const [index, setIndex] = useState(Math.max(0, PLAYABLE.indexOf(state.save.currentPlanet)));
+function Journal({ index, setIndex }: { index: number; setIndex: (index: number) => void }) {
   const id = PLAYABLE[index];
   const world = PLANETS[id];
   const record = state.save.planets[id];
@@ -199,6 +198,8 @@ function Menu() {
 
 export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Place; touch: boolean }) {
   const [panel, setPanel] = useState<Panel | null>(null);
+  // Keep the journal on the same world during a detour to the bag.
+  const [page, setPage] = useState(() => Math.max(0, PLAYABLE.indexOf(state.save.currentPlanet)));
   const [portrait, setPortrait] = useState(() => innerHeight > innerWidth);
   const [, refresh] = useReducer(n => n + 1, 0);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -302,7 +303,7 @@ export function FieldBook({ game, place, touch }: { game: Phaser.Game; place: Pl
                 setPanel(null);
                 game.events.emit('ss-travel', id);
               }} />
-            : panel === 'journal' ? <Journal />
+            : panel === 'journal' ? <Journal index={page} setIndex={setPage} />
             : panel === 'inventory' ? <Bag eat={id => game.events.emit('ss-eat', id)} />
             : <Menu />}
         </div>
