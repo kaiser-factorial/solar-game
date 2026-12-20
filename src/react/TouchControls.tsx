@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type Phaser from 'phaser';
 import { getHint } from '../input/hints';
 import { getActiveInput } from '../input/manager';
-import { opensDialog, type Control } from '../input/source';
+import { activatesOnRelease, type Control } from '../input/source';
 import { state } from '../systems/save';
 import './TouchControls.css';
 
@@ -64,8 +64,8 @@ export function TouchControls({ game, place, disabled = false }: Props) {
         data-hint={caption}
         onContextMenu={(event) => event.preventDefault()}
         onTouchEnd={(event) => {
-          // A delayed compatibility click could land on the newly opened dialog.
-          if (opensDialog(control) && event.cancelable) event.preventDefault();
+          // A delayed compatibility click could land on the newly opened screen.
+          if (activatesOnRelease(control) && event.cancelable) event.preventDefault();
         }}
         onPointerDown={(event) => {
           if (event.button !== 0) return;

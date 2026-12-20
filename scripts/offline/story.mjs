@@ -101,7 +101,20 @@ async function checkMars(page) {
   assert.equal(strike.y, await world.evaluate(w => w.player.body.bottom));
   assert.ok(echo.time > strike.time && echo.x > strike.x, 'Missing timed answer ahead of the first pad');
   await world.evaluate(w => { w.player.body.reset(w.spawnPoint.x, w.spawnPoint.y); });
-  await tap(page, '[data-control="interact"][data-hint="Fly"]');
+  // At this size Fly sits over unlocked Uranus on the next screen. Keep
+  // the finger down across several ticks to catch accidental second trips.
+  const fly = await find(page, '[data-control="interact"][data-hint="Fly"]');
+  const { x, y } = await fly.clickablePoint();
+  const finger = await page.touchscreen.touchStart(x, y);
+  try {
+    const start = await world.evaluate(w => w.elapsed);
+    await page.waitForFunction((w, t) => !w.scene.isActive() || w.elapsed > t + 100, {}, world, start);
+    assert.ok(await world.evaluate(w => w.scene.isActive() && w.planetId === 'mars'), 'Flew before lift');
+  } finally {
+    await finger.end();
+  }
+  await find(page, '.fb-tools');
+  assert.ok(await page.evaluate(() => window.__game.scene.isActive('StarMap')), 'Fly opened a second world');
 }
 
 // Skip the trek, but fire the finishing shot and use real physics overlaps.
